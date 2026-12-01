@@ -140,6 +140,13 @@ void XmlWriter::close_start_tag() {
 
 void XmlWriter::escape_text_into(std::string &dest, const std::string &s) {
   for (char c : s) {
+    // F10 fix: XML 1.0 forbids raw control chars < 0x20 except TAB/LF/CR —
+    // replace with U+FFFD so the part stays well-formed without losing a slot.
+    const unsigned char uc = static_cast<unsigned char>(c);
+    if (uc < 0x20 && uc != 0x09 && uc != 0x0A && uc != 0x0D) {
+      dest += "\xEF\xBF\xBD";
+      continue;
+    }
     switch (c) {
     case '&':
       dest += "&amp;";
@@ -159,6 +166,12 @@ void XmlWriter::escape_text_into(std::string &dest, const std::string &s) {
 
 void XmlWriter::escape_attr_into(std::string &dest, const std::string &s) {
   for (char c : s) {
+    // F10 fix: same control-char sanitization as escape_text_into.
+    const unsigned char uc = static_cast<unsigned char>(c);
+    if (uc < 0x20 && uc != 0x09 && uc != 0x0A && uc != 0x0D) {
+      dest += "\xEF\xBF\xBD";
+      continue;
+    }
     switch (c) {
     case '&':
       dest += "&amp;";

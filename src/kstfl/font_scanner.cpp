@@ -159,13 +159,21 @@ static void scan_one_dir(const std::string &dir, FT_Library ft_lib, FontPathMap 
   if (!fs::exists(dir) || !fs::is_directory(dir)) return;
 
   try {
+    // F14 fix (2026-12): recursive_directory_iterator order is UNSPECIFIED,
+    // and slot filling is first-match-wins — the same (family, style) could
+    // resolve to different font files across runs/filesystems, shifting
+    // metrics and pagination. Collect candidates, sort, then scan.
+    std::vector<std::string> files;
     for (const auto &entry : fs::recursive_directory_iterator(dir, fs::directory_options::skip_permission_denied)) {
       if (!entry.is_regular_file()) continue;
 
       std::string ext = to_lower(entry.path().extension().string());
       if (ext != ".ttf" && ext != ".otf" && ext != ".ttc") continue;
+      files.push_back(entry.path().string());
+    }
+    std::sort(files.begin(), files.end());
 
-      std::string path = entry.path().string();
+    for (const auto &path : files) {
       FT_Face face = nullptr;
       FT_Error err = FT_New_Face(ft_lib, path.c_str(), 0, &face);
       if (err || !face) continue;

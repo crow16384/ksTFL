@@ -18,6 +18,9 @@ namespace kstfl {
 class ZipWriter {
 public:
   /// Open a new ZIP file for writing.
+  /// F11 fix (2026-12): writes go to <path>.tmp and are atomically renamed
+  /// to the final path by close(). A mid-emit throw leaves NO broken file
+  /// at the target; the destructor removes the orphaned temp instead.
   explicit ZipWriter(const std::string &path);
   ~ZipWriter();
 
@@ -36,12 +39,20 @@ public:
   /// Add a file from disk to the ZIP.
   void add_file(const std::string &entry_path, const std::string &file_path);
 
-  /// Close the ZIP file (must be called to finalize).
+  /// Close the ZIP file and publish it to the final target (must be called
+  /// to finalize a complete package).
   void close();
 
 private:
+  /// Finalize the central directory; publish=false is the destructor path
+  /// (never rename a partial package onto the target).
+  void finish(bool publish);
+
   zipFile zip_handle_ = nullptr;
   bool closed_ = false;
+  bool final_ok_ = false;  ///< close() rename succeeded
+  std::string target_path_; ///< final destination
+  std::string tmp_path_;    ///< staging path actually opened
 };
 
 } // namespace kstfl

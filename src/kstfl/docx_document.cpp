@@ -1,6 +1,7 @@
 // kstfl/docx_document.cpp — document.xml emission for DocxEmitter
 
 #include "docx_emitter.h"
+#include "figure_refs.h"
 #include "inline_parser.h"
 #include <Rcpp.h>
 #include <algorithm>
@@ -159,17 +160,35 @@ static double svg_intrinsic_ar(const std::vector<char> &buf) {
 static double figure_intrinsic_ar(const std::string &path) {
   std::ifstream f(path, std::ios::binary);
   if (!f) return 0.0;
-  // Read at most 64 KiB — everything a header can be (SVG root tag is at the
-  // document start; Cairo text-SVGs put width/height on the <svg> line).
-  std::vector<char> buf(65536);
+  // Read at most 64 KiB — everything a PNG/SVG header can be (SVG root tag
+  // is at the document start; Cairo text-SVGs put width/height on the <svg>
+  // line). F9 fix (2026-12): camera JPEGs hide the SOF marker behind large
+  // EXIF/thumbnail APPn segments (>64 KiB is common); for the JPEG magic we
+  // grow the read to 1 MiB, matching jpeg_intrinsic_ar()'s own scan limit.
+  constexpr size_t kSmall = 65536;
+  constexpr size_t kJpeg  = 1u << 20;
+  std::vector<char> buf(kSmall);
   f.read(buf.data(), static_cast<std::streamsize>(buf.size()));
   auto got = static_cast<size_t>(f.gcount());
+
+  if (got >= 2 && static_cast<unsigned char>(buf[0]) == 0xFF && static_cast<unsigned char>(buf[1]) == 0xD8) {
+    // JPEG: (re)read with the enlarged window; files smaller than the window
+    // come back identical, larger ones finally expose their SOF segment.
+    std::vector<char> jbuf(kJpeg);
+    f.clear();
+    f.seekg(0);
+    f.read(jbuf.data(), static_cast<std::streamsize>(jbuf.size()));
+    got = static_cast<size_t>(f.gcount());
+    jbuf.resize(got);
+    if (got < 8) return 0.0;
+    return jpeg_intrinsic_ar(jbuf);
+  }
+
   buf.resize(got);
   if (got < 8) return 0.0;
 
   const auto *b = reinterpret_cast<const unsigned char *>(buf.data());
   if (b[0] == 0x89) return png_intrinsic_ar(buf);
-  if (b[0] == 0xFF && b[1] == 0xD8) return jpeg_intrinsic_ar(buf);
   if (b[0] == '<' || (got > 5 && b[0] == '?' )) {
     // allow leading XML declaration
     return svg_intrinsic_ar(buf);
@@ -312,14 +331,12 @@ std::string DocxEmitter::emit_document_xml(
     emit_toc_page(doc_w, doc.metadata.toc_title, toc_page, first_refs.header_rid, first_refs.footer_rid);
   }
 
-  // Pre-compute rId assignments for Figure specs (rId4, rId5, ... in spec order)
+  // Pre-compute rId assignments for Figure specs (rId4, rId5, ... in spec
+  // order). F1 fix: only specs whose figure file actually resolved get a
+  // relationship — rels, ZIP media, [Content_Types] and the header/footer rId
+  // base all derive from the same collect_figure_refs() set.
   std::unordered_map<std::string, std::string> figure_rids;
-  {
-    int fig_rid_num = 4;
-    for (const auto &spec : doc.specs) {
-      if (spec.document.doc_type == DocType::Figure) { figure_rids[spec.key] = "rId" + std::to_string(fig_rid_num++); }
-    }
-  }
+  for (const auto &fig : collect_figure_refs(doc)) { figure_rids[fig.spec_key] = fig.rid; }
   int figure_img_counter = 0; // unique drawing id for wp:docPr
 
   for (size_t spec_idx = 0; spec_idx < doc.specs.size(); ++spec_idx) {

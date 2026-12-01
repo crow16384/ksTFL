@@ -1,17 +1,17 @@
 // kstfl/docx_sections.cpp — section/header/footer preparation for DocxEmitter
 
 #include "docx_emitter.h"
+#include "figure_refs.h"
 
 namespace kstfl {
 
 void DocxEmitter::build_hdr_ftr_parts(const TFLDocument &doc, std::vector<HdrFtrPartInfo> &all_hdr_ftr_parts,
                                       std::vector<SpecHdrFtrRefs> &spec_hdr_ftr_refs) const {
   // Start relationship IDs after the base ones (rId1=styles, rId2=settings,
-  // rId3=fontTable, rId4+ for images). Count images first.
-  int next_rid = 4;
-  for (const auto &spec : doc.specs) {
-    if (spec.document.doc_type == DocType::Figure) next_rid++;
-  }
+  // rId3=fontTable) plus the RESOLVED figure rels (rId4+). F1 fix: the base
+  // must track the same collect_figure_refs() set the rels/media emit —
+  // counting unresolved Figure specs here would collide image and header ids.
+  int next_rid = 4 + static_cast<int>(collect_figure_refs(doc).size());
 
   int hdr_ftr_idx = 1;
   for (size_t spec_idx = 0; spec_idx < doc.specs.size(); ++spec_idx) {

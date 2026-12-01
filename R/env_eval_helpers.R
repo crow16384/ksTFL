@@ -30,6 +30,13 @@ NULL
   #  - the raw data under the name `__data__`
   # The parent environment is the caller's environment, so it can see variables there.
   topmask <- list2env(append(funcs, list(`__data__` = data)), parent = rlang::caller_env())
+
+  # Fix (2026-12): helper environments are re-pointed at topmask/fn_env
+  # below, so their free names no longer resolve through the package
+  # namespace. Without cli_abort here, guard errors inside condition helpers
+  # (e.g. firstOfBlock with multiple columns) surfaced as
+  # 'could not find function "cli_abort"' instead of the intended message.
+  topmask$cli_abort <- cli::cli_abort
   
   # For each function in `funcs`, set its environment to `topmask`.
   # This means that when the function is called, it can access `__data__` and other functions in topmask.
@@ -49,6 +56,7 @@ NULL
   #  - the data mask as `__mask__`
   # Its parent is the caller's environment
   fn_env <- list2env(append(funcs, list(`__data__` = data, `__mask__` = mask)), parent = .GlobalEnv)
+  fn_env$cli_abort <- cli::cli_abort  # see topmask note above
   
   # Set each function's environment inside `fn_env` to point to `fn_env` itself.
   # This ensures that when the function is called, it sees `__data__` and `__mask__` correctly.

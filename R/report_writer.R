@@ -169,16 +169,35 @@ save_report <- function(report, docFileName, outDir = NULL, metaPath = NULL, pre
   # ---- Serialize report to get validated fixed object ----
   serialized <- serialize_spec(report)
   fixed <- serialized$fixed
-  
+
+  # F15 fix (2026-12): stage ALL writes of this call (data files, spec JSON,
+  # index) in a temp dir and publish them to metaPath only after the whole
+  # payload serialized successfully. An abort mid-way used to leave orphan
+  # data files in metaPath with no index entry and no cleanup.
+  stage_dir <- tempfile("ksTFL_stage_")
+  dir.create(stage_dir, recursive = TRUE)
+  on.exit(unlink(stage_dir, recursive = TRUE), add = TRUE)
+  if (file.exists(file.path(metaPath, "_index.json"))) {
+    file.copy(file.path(metaPath, "_index.json"), file.path(stage_dir, "_index.json"), overwrite = TRUE)
+  }
+
   # ---- Process each spec by docType and handle data/files ----
   for (spec_key in names(fixed)) {
     spec <- fixed[[spec_key]]
     doc_type <- spec$document$docType
     
     if (doc_type == "Table") {
-      .save_table_data(spec, metaPath)
+      .save_table_data(spec, stage_dir)
     } else if (doc_type == "Figure") {
-      .save_figure_file(spec, metaPath)
+      .save_figure_file(spec, stage_dir)
+      # F15: a figure whose source vanished between create and
+      # save used to be skipped SILENTLY. Surface it (non-breaking warning).
+      if (!length(list.files(stage_dir, pattern = paste0("^", spec$dataRef, "[.]")))) {
+        cli_warn(c(
+          "Figure source file not found at save time: {spec$.metadata$filePath}",
+          i = "The figure will be skipped when this spec is rendered."
+        ))
+      }
     }
     # For "Text", no additional processing needed
   }
@@ -212,7 +231,7 @@ save_report <- function(report, docFileName, outDir = NULL, metaPath = NULL, pre
   # ---- Generate spec filename hash ----
   spec_hash <- .generate_hash(final_export)
   spec_filename <- paste0(spec_hash, ".json")
-  spec_filepath <- file.path(metaPath, spec_filename)
+  spec_filepath <- file.path(stage_dir, spec_filename)   # F15: staged, published below
   
   # ---- Serialize final export to JSON ----
   # CRITICAL: Use force=TRUE to ensure NULL values serialize as null, not {}
@@ -233,13 +252,35 @@ save_report <- function(report, docFileName, outDir = NULL, metaPath = NULL, pre
   })))
   n_specs_in_report <- length(setdiff(names(final_export), "_metadata"))
   .update_spec_index(
-    meta_dir   = metaPath,
+    meta_dir   = stage_dir,   # F15: index merged in staging, published below
     spec_file  = spec_filename,
     doc_file   = docFileName,
     datetime   = now,
     n_specs    = n_specs_in_report,
     data_refs  = all_data_refs
   )
+
+  # ---- Publish staged payload to metaPath (F15 fix) ----
+  # Reached only when EVERY write above succeeded; metaPath saw no partial
+  # state before this point.
+  staged_files <- list.files(stage_dir, all.files = TRUE, no.. = TRUE)
+  if (length(staged_files)) {
+    # Fail BEFORE copying anything when a target path is occupied by a
+    # directory: publishing then would half-succeed and leave orphans.
+    clash <- file.path(metaPath, staged_files)
+    clash_dirs <- file.exists(clash) & dir.exists(clash)
+    if (any(clash_dirs)) {
+      cli_abort(c("Cannot publish report files: target path occupied by a directory",
+                  x = as.character(clash[clash_dirs])))
+    }
+    ok <- file.copy(file.path(stage_dir, staged_files), metaPath, overwrite = TRUE)
+    if (!all(ok)) {
+      cli_abort(c(
+        "Failed to publish staged report files to {.path {metaPath}}",
+        x = "Copied {sum(ok)} of {length(ok)} files; metaPath may need cleanup."
+      ))
+    }
+  }
 
   # ---- Return metadata ----
   result <- list(

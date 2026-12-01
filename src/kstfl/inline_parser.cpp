@@ -362,9 +362,13 @@ ParsedCell parse_inline_markup(const std::string &text) {
   std::erase_if(cell.paragraphs, [](const ParsedParagraph &para) { return para.runs.empty(); });
 
   // If nothing remains after filtering — return the original string as a
-  // single run
+  // single run. F12 fix (2026-12): an EMPTY result is legitimate when the
+  // text contained recognized markup that simply produced no content
+  // ("<b></b>") — fall back to the raw literal only for unrecognized input
+  // (unknown tags keep literalizing, by design). has_inline_markup() counts
+  // only RECOGNIZED, unescaped tags (classify_tag gate inside).
   if (cell.paragraphs.empty()) {
-    if (!text.empty()) {
+    if (!text.empty() && !has_inline_markup(text)) {
       ParsedParagraph para;
       TextRun run;
       run.text = text;

@@ -213,6 +213,15 @@ private:
   TextMeasurer *measurer_ = nullptr; ///< set during emit(), cleared after
 };
 
+/// Replace every "#ByGroup<gi+1>" placeholder in `line` with the page's
+/// dynamic group value (F6 fix, 2026-12, docx_page.cpp):
+///  - placeholders are processed HIGHEST index first, so "#ByGroup1" can no
+///    longer eat the prefix of "#ByGroup10" and leave a stray digit;
+///  - each replacement advances past the INSERTED value, so a group VALUE
+///    that itself contains a placeholder is not rescanned (the old loop
+///    re-found "#ByGroup1" inside the freshly inserted text forever).
+void substitute_bygroup_placeholders(std::string &line, const std::vector<std::string> &values);
+
 } // namespace kstfl
 
 #endif // KSTFL_DOCX_EMITTER_H

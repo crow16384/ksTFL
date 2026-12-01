@@ -69,11 +69,19 @@ assign("stack", character(0), envir = .context_marker_env)
 #' @keywords internal
 #' @noRd
 .clear_context <- function(env) {
-  if (exists(".__tfl_context__", envir = env, inherits = FALSE)) {
-    remove(".__tfl_context__", envir = env)
-  }
-  # Pop package-local stack (if non-empty)
   stack <- get("stack", envir = .context_marker_env)
+  if (exists(".__tfl_context__", envir = env, inherits = FALSE)) {
+    ctx <- get(".__tfl_context__", envir = env)
+    remove(".__tfl_context__", envir = env)
+    # F18 fix (2026-12): pop THIS context's most recent stack entry instead
+    # of blindly dropping the tail. Out-of-order manual set/clear pairs no
+    # longer skew the fallback stack (verb sites stay balanced via on.exit).
+    idx <- which(vapply(stack, identical, logical(1), y = ctx))
+    stack <- if (length(idx)) stack[-idx[length(idx)]] else utils::head(stack, -1)
+    assign("stack", stack, envir = .context_marker_env)
+    return(invisible(NULL))
+  }
+  # No marker in env: legacy behavior (pop last) for unpaired clears.
   if (length(stack) > 0) {
     assign("stack", utils::head(stack, -1), envir = .context_marker_env)
   }

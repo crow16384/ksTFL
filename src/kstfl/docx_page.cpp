@@ -7,6 +7,26 @@
 namespace kstfl {
 
 // ---------------------------------------------------------------------------
+// F6 fix (2026-12): single-pass, longest-first #ByGroupX substitution.
+// ---------------------------------------------------------------------------
+
+void substitute_bygroup_placeholders(std::string &line, const std::vector<std::string> &values) {
+  for (size_t n = values.size(); n-- > 0;) { // descending: #ByGroup10 before #ByGroup1
+    const std::string placeholder = "#ByGroup" + std::to_string(n + 1);
+    const std::string &value = values[n];
+    size_t pos = 0;
+    while ((pos = line.find(placeholder, pos)) != std::string::npos) {
+      line.replace(pos, placeholder.size(), value);
+      pos += value.size(); // never rescan inserted text (was: infinite loop
+    }                      // when a group value contained its own placeholder)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Page furniture emission (headers, footers, TOC, section properties)
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
 // emit_page: a single page's content for a spec
 // ---------------------------------------------------------------------------
 
@@ -91,18 +111,11 @@ void DocxEmitter::emit_page(XmlWriter &w, const TFLSpec &spec, const PageSlice &
   if (page.has_subtitles && !spec.subtitles.empty()) {
     StyleDef sub_style = resolver.resolve_subtitle_style();
 
-    // Deep-copy subtitles and substitute #ByGroupX placeholders.
+    // Deep-copy subtitles and substitute #ByGroupX placeholders (F6 fix:
+    // shared, single-pass, longest-first substitution helper).
     std::vector<TextGroup> resolved_subtitles = spec.subtitles;
     for (auto &group : resolved_subtitles) {
-      for (auto &line : group.text) {
-        for (size_t gi = 0; gi < page.dynamic_subtitle_values.size(); ++gi) {
-          std::string placeholder = "#ByGroup" + std::to_string(gi + 1);
-          size_t pos;
-          while ((pos = line.find(placeholder)) != std::string::npos) {
-            line.replace(pos, placeholder.size(), page.dynamic_subtitle_values[gi]);
-          }
-        }
-      }
+      for (auto &line : group.text) { substitute_bygroup_placeholders(line, page.dynamic_subtitle_values); }
     }
 
     // Emit each resolved subtitle group as one paragraph with soft breaks.

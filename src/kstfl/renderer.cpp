@@ -261,7 +261,19 @@ size_t Renderer::render_from_strings(const std::string &spec_json, const std::st
                     << " rows)\n";
       }
     } else {
-      if (config_.verbose) { Rcpp::Rcerr << "[ksTFL]   WARNING: Data file not found: " << data_path << "\n"; }
+      // F2 (2026-12, breaking change accepted in 0.12.5): a TABLE spec
+      // whose data JSON is
+      // missing is now a hard error. Before 0.12.5 the spec — titles,
+      // subtitles, footnotes included — silently vanished from the
+      // rendered document. Figure specs legitimately have no .json sidecar;
+      // their resolution warns in the dedicated figure pass below.
+      if (spec.document.doc_type == DocType::Table) {
+        throw RenderError(std::format(
+            "Table data file not found: {} (spec '{}'). Data files are written next to the spec JSON "
+            "by save_report()/write_doc(); a missing file means the meta directory was modified. "
+            "Re-save the report or restore the data file.",
+            data_path, spec.key));
+      }
     }
   }
 
@@ -287,6 +299,41 @@ size_t Renderer::render_from_strings(const std::string &spec_json, const std::st
         break;
       }
     }
+
+    // F3 fix (case variants): save_report copies the figure under the SOURCE
+    // extension case (".JPG", ".Png"), which the exact candidates above miss.
+    // Fall back to a case-insensitive directory match; media/[Content_Types]
+    // naming is normalized to lowercase downstream (collect_figure_refs).
+    if (spec.figure_path.empty() && !data_dir.empty()) {
+      std::error_code ec;
+      int best_rank = -1;
+      std::string best_path;
+      for (const auto &entry : fs::directory_iterator(data_dir, ec)) {
+        if (ec) break;
+        if (!entry.is_regular_file()) continue;
+        std::string name = entry.path().filename().string();
+        size_t dot = name.rfind('.');
+        if (dot == std::string::npos || name.substr(0, dot) != spec.data_ref) continue;
+        std::string le = name.substr(dot + 1);
+        for (char &c : le) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        int rank = -1;
+        for (size_t i = 0; i < img_exts.size(); ++i) {
+          if (img_exts[i] == le) { rank = static_cast<int>(i); break; }
+        }
+        if (rank < 0) continue;
+        if (best_rank < 0 || rank < best_rank || (rank == best_rank && entry.path().string() < best_path)) {
+          best_rank = rank;
+          best_path = entry.path().string();
+        }
+      }
+      if (best_rank >= 0) {
+        spec.figure_path = best_path;
+        if (config_.verbose) {
+          Rcpp::Rcerr << "[ksTFL]   Loaded figure (case-insensitive): " << spec.data_ref << " -> " << best_path << "\n";
+        }
+      }
+    }
+
     if (spec.figure_path.empty() && config_.verbose) {
       Rcpp::Rcerr << "[ksTFL]   WARNING: Figure file not found for dataRef: " << spec.data_ref << "\n";
     }

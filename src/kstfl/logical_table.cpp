@@ -9,7 +9,9 @@
 #include <Rcpp.h>
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <cstdio>
+#include <limits>
 #include <cstdlib>
 #include <locale>
 #include <sstream>
@@ -112,9 +114,30 @@ static std::string apply_column_format(const std::string &value, const ColumnFor
 
   char buf[128];
   int n;
+  // F7 fix (2026-12): integer conversions previously did an unchecked
+  // (double)->int cast: |value| > INT_MAX, negative values under %u, or
+  // non-finite input were UB and printed garbage (observed: -2147483648 for
+  // 3e9 with format="%d"). Guard finiteness + range, widen the envelope to
+  // 64-bit by promoting the conversion specifier (d/i ->lld, u/o/x/X -> ll*),
+  // and fall back to the raw display value when out of range.
   if (spec_char == 'd' || spec_char == 'i' || spec_char == 'u' || spec_char == 'o' || spec_char == 'x' ||
       spec_char == 'X') {
-    n = std::snprintf(buf, sizeof(buf), format_str.c_str(), static_cast<int>(dval));
+    if (!std::isfinite(dval)) return value;
+    constexpr double kLLMax = static_cast<double>(std::numeric_limits<long long>::max());   // 9.22e18
+    constexpr double kLLMin = static_cast<double>(std::numeric_limits<long long>::min());
+    const bool is_signed = (spec_char == 'd' || spec_char == 'i');
+    if (is_signed) {
+      if (dval < kLLMin || dval > kLLMax) return value;
+    } else {
+      if (dval < 0.0 || dval > kLLMax) return value;
+    }
+    size_t spec_pos = format_str.find_last_of("diuoxX");
+    std::string wide_fmt = format_str.substr(0, spec_pos) + "ll" + format_str.substr(spec_pos);
+    if (is_signed) {
+      n = std::snprintf(buf, sizeof(buf), wide_fmt.c_str(), static_cast<long long>(dval));
+    } else {
+      n = std::snprintf(buf, sizeof(buf), wide_fmt.c_str(), static_cast<unsigned long long>(dval));
+    }
   } else {
     n = std::snprintf(buf, sizeof(buf), format_str.c_str(), dval);
   }
@@ -901,14 +924,22 @@ std::vector<LogicalRow> LogicalTableBuilder::apply_style_rows(std::vector<Logica
         // Apply merge if 2+ visible columns
         if (merge_indices.size() >= 2) {
           size_t leader_idx = merge_indices[0];
+          size_t last_idx = merge_indices.back();
           if (leader_idx < row.cells.size()) {
             row.cells[leader_idx].is_merge_leader = true;
-            row.cells[leader_idx].merge_span = static_cast<int>(merge_indices.size());
+            // F4 fix (2026-12): span is the PHYSICAL column distance
+            // (first..visible incl. any hidden columns in between), mirroring
+            // the c_addrow formula below (last_visible - first_visible + 1).
+            // merge_indices.size() counted only visible members, so a merge
+            // spanning a hidden column collapsed the leader cell and silently
+            // dropped the content of every visible column after the gap.
+            row.cells[leader_idx].merge_span = static_cast<int>(last_idx - leader_idx + 1);
 
-            // Compute combined width
+            // Compute combined width over the FULL spanred index range,
+            // hidden columns included (their widths contribute to the grid).
             Length combined{0};
-            for (size_t idx : merge_indices) {
-              if (idx < columns.size()) { combined = combined + columns[idx].resolved_width; }
+            for (size_t idx = leader_idx; idx <= last_idx && idx < columns.size(); ++idx) {
+              combined = combined + columns[idx].resolved_width;
             }
             row.cells[leader_idx].merged_width = combined;
 

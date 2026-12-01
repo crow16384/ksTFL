@@ -17,6 +17,10 @@ cpp_test_format_validator <- function() {
     .Call(`_ksTFL_cpp_test_format_validator`)
 }
 
+cpp_test_package_validity <- function() {
+    .Call(`_ksTFL_cpp_test_package_validity`)
+}
+
 render_docx_impl <- function(spec_json_path, template_json_path, output_path, font_dirs = NULL, fallback_font = "", verbose = FALSE) {
     .Call(`_ksTFL_render_docx_impl`, spec_json_path, template_json_path, output_path, font_dirs, fallback_font, verbose)
 }

@@ -87,6 +87,25 @@ utils::globalVariables(
   if (is.null(x)) return(y)
   if (is.null(y)) return(x)
   if (is.list(x) && is.list(y)) {
+    # F16 guard (2026-12): names() of an UNNAMED list is NULL, so the
+    # names-based union below would silently return an EMPTY list and drop
+    # all content. Such lists now merge positionally (y wins on shared
+    # positions); named merging keeps its exact previous semantics.
+    x_nmf <- rlang::names2(x)   # "" for unnamed entries
+    if (any(x_nmf == "") || any(rlang::names2(y) == "")) {
+      n <- max(length(x), length(y))
+      result <- vector("list", n)
+      nm <- if (n <= length(x)) x_nmf else c(x_nmf, rep("", n - length(x)))
+      y_nmf <- rlang::names2(y)
+      for (i in seq_len(n)) {
+        xi <- if (i <= length(x)) x[[i]] else NULL
+        yi <- if (i <= length(y)) y[[i]] else NULL
+        if (!is.null(yi) && i <= length(y) && y_nmf[i] != "" && (i > length(nm) || nm[i] == "")) nm[i] <- y_nmf[i]
+        result[[i]] <- .merge_recursive(xi, yi)   # NULL-safe per base cases
+      }
+      if (any(nm != "")) names(result) <- nm       # keep fully-unnamed output unnamed
+      return(result)
+    }
     all_names <- union(names(x), names(y))
     result <- vector("list", length(all_names))
     names(result) <- all_names

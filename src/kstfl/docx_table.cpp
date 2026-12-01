@@ -1,6 +1,7 @@
 // kstfl/docx_table.cpp — table emission helpers for DocxEmitter
 
 #include "docx_emitter.h"
+#include <limits>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -254,15 +255,24 @@ void DocxEmitter::emit_table(XmlWriter &w, const TFLSpec &spec, const PageSlice 
         }
       }
     }
-    // Non-ID columns share the remaining width after ID columns
+    // Non-ID columns share the remaining width after ID columns.
+    // F8 fix (2026-12): scale can be NEGATIVE (ID columns wider than the
+    // table) or huge (tiny non-id sum); mirror the paginator's clamping
+    // (paginator.cpp clamp_to_int64) so we never emit negative/UB gridCols.
     double non_id_scale =
         (non_id_raw > 0) ? static_cast<double>(full_table_width.emu - id_raw) / static_cast<double>(non_id_raw) : 1.0;
+    if (non_id_scale < 0.0) non_id_scale = 0.0;
+    constexpr double kMaxEmuD = static_cast<double>(std::numeric_limits<int64_t>::max());
+    if (non_id_scale > kMaxEmuD) non_id_scale = kMaxEmuD;
     for (size_t col_idx : segment.column_indices) {
       if (col_idx < spec.columns.size()) {
         if (spec.columns[col_idx].is_id) {
           col_widths[col_idx] = spec.columns[col_idx].resolved_width.emu;
         } else {
-          col_widths[col_idx] = static_cast<int64_t>(spec.columns[col_idx].resolved_width.emu * non_id_scale);
+          const double scaled = static_cast<double>(spec.columns[col_idx].resolved_width.emu) * non_id_scale;
+          const int64_t clamped = (scaled <= 0.0) ? 0 : (scaled >= kMaxEmuD ? std::numeric_limits<int64_t>::max()
+                                                                            : static_cast<int64_t>(scaled));
+          col_widths[col_idx] = clamped;
         }
       }
     }

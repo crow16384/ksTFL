@@ -423,3 +423,12 @@ test_that("C++ format_validator — no failures in full suite", {
   result <- cpp_test_format_validator()
   .report_cpp_results(result, "format_validator")
 })
+
+# ==========================================================================
+# Package validity (2026-12): figure_refs + XML control chars
+# ==========================================================================
+
+test_that("C++ package_validity — no failures in full suite", {
+  result <- cpp_test_package_validity()
+  .report_cpp_results(result, "package_validity")
+})

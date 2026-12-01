@@ -1,3 +1,34 @@
+# ksTFL 0.12.5
+
+## Output you can trust
+
+* The package now tells you when something is wrong instead of staying
+  quiet. If a saved report's data goes missing or was edited into an
+  inconsistent state, rendering stops with a clear error — the affected
+  table no longer disappears from the document unnoticed.
+* Documents are valid Word files in cases where Word previously offered to
+  "repair" them or showed broken images: photos saved as .jpg or .JPG, a
+  missing image among several, and stray special characters in text are all
+  handled correctly now.
+* Merging cells across a hidden column keeps every value and the full row
+  width; previously text could silently vanish.
+* Very large numbers with integer formats print correctly (they used to
+  show as nonsense negative values).
+* Photos with big embedded previews keep their true proportions in
+  "fitKeepAR" mode instead of being stretched.
+* Subtitle group labels (#ByGroup...) can no longer freeze the render or
+  garble each other.
+* An empty emphasized phrase like "<b></b>" shows as empty rather than as
+  literal tag text; templates that only style figures now actually apply
+  those styles.
+* A failed render no longer leaves a half-written .docx at the destination;
+  an interrupted save_report() no longer leaves partial files in the meta
+  directory.
+* Table layout is identical on different machines even when several font
+  files claim the same name.
+* Some guard messages (for example using firstOfBlock with several columns)
+  now report the real problem instead of an internal complaint.
+
 # ksTFL 0.12.0
 
 ## Figures

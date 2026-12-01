@@ -9,6 +9,8 @@
 //
 // Copyright (c) 2026 I.Aleschenkov, V.Larchenko. GPL-3.0 License.
 
+#include "kstfl/docx_emitter.h"
+#include "kstfl/figure_refs.h"
 #include "kstfl/inline_parser.h"
 #include "kstfl/logical_table.h"
 #include "kstfl/types.h"
@@ -1049,6 +1051,92 @@ Rcpp::List cpp_test_format_validator() {
   // Invalid: multiple conversions
   t.check(!is_safe_numeric_format("%d %d"), "fmt reject: %d %d");
   t.check(!is_safe_numeric_format("%d%%"), "fmt reject: %d%%");
+
+  return t.to_list();
+}
+
+
+// ---------------------------------------------------------------------------
+// Package-validity tests (2026-12): figure_refs single source +
+// XML control-char sanitization (findings F1/F3/F10)
+// ---------------------------------------------------------------------------
+
+// [[Rcpp::export]]
+Rcpp::List cpp_test_package_validity() {
+  TestResult t;
+
+  // --- collect_figure_refs: only resolved specs, contiguous rId4+, lc ext ---
+  {
+    TFLDocument doc;
+    TFLSpec tbl; tbl.key = "k_tbl"; tbl.document.doc_type = DocType::Table; doc.specs.push_back(tbl);
+    TFLSpec f1;  f1.key = "k_f1";  f1.document.doc_type = DocType::Figure; f1.figure_path = "/d/a.png"; doc.specs.push_back(f1);
+    TFLSpec f2;  f2.key = "k_f2";  f2.document.doc_type = DocType::Figure; /* unresolved: figure_path empty */ doc.specs.push_back(f2);
+    TFLSpec f3;  f3.key = "k_f3";  f3.document.doc_type = DocType::Figure; f3.figure_path = "/d/b.JPG"; doc.specs.push_back(f3);
+
+    auto refs = collect_figure_refs(doc);
+    t.check_eq(refs.size(), size_t(2), "pkgval: figure refs skip unresolved");
+    if (refs.size() == 2) {
+      t.check_eq(refs[0].spec_key, std::string("k_f1"), "pkgval: first key");
+      t.check_eq(refs[0].rid, std::string("rId4"), "pkgval: first rid");
+      t.check_eq(refs[0].media_name, std::string("image4.png"), "pkgval: first media");
+      t.check_eq(refs[1].rid, std::string("rId5"), "pkgval: rid contiguous past gap");
+      t.check_eq(refs[1].ext_lower, std::string("jpg"), "pkgval: ext lowercased");
+      t.check_eq(refs[1].media_name, std::string("image5.jpg"), "pkgval: media name lowercased");
+    }
+  }
+
+  // --- figure_content_type mapping ---
+  t.check_eq(std::string(figure_content_type("png")), std::string("image/png"), "pkgval: ct png");
+  t.check_eq(std::string(figure_content_type("jpg")), std::string("image/jpeg"), "pkgval: ct jpg");
+  t.check_eq(std::string(figure_content_type("jpeg")), std::string("image/jpeg"), "pkgval: ct jpeg");
+  t.check_eq(std::string(figure_content_type("svg")), std::string("image/svg+xml"), "pkgval: ct svg");
+  t.check_eq(std::string(figure_content_type("gif")), std::string(""), "pkgval: ct unknown empty");
+
+  // --- F10: control chars sanitized through the PUBLIC emit path ---
+  {
+    XmlWriter w;
+    w.start_element("w:t");
+    w.text(std::string("a\x01""b\x02""c"));
+    w.end_element();
+    std::string out = w.str();
+    t.check(out.find('\x01') == std::string::npos && out.find('\x02') == std::string::npos,
+            "pkgval: text ctrl chars removed from stream");
+    t.check_eq(out, std::string("<w:t>a\xEF\xBF\xBD""b\xEF\xBF\xBD""c</w:t>"), "pkgval: text ctrl -> U+FFFD");
+
+    XmlWriter w2;
+    w2.start_element("w:p");
+    w2.attribute("w:val", std::string("keep\t\n\r normal&<>\"'x\x07""y"));
+    w2.end_element();
+    std::string a = w2.str();
+    t.check(a.find('\x07') == std::string::npos, "pkgval: attr ctrl char removed");
+    t.check(a.find("\xEF\xBF\xBD") != std::string::npos, "pkgval: attr ctrl -> U+FFFD");
+    t.check(a.find("&amp;") != std::string::npos && a.find("&quot;") != std::string::npos,
+            "pkgval: attr entities intact");
+    t.check(a.find("keep\t\n\r") != std::string::npos, "pkgval: tab/lf/cr preserved in attr");
+  }
+
+  // --- F6: #ByGroupX substitution (single pass, longest-first) ---
+  {
+    std::string line = "ten = #ByGroup10 | one = #ByGroup1";
+    std::vector<std::string> vals = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"};
+    substitute_bygroup_placeholders(line, vals);
+    t.check_eq(line, std::string("ten = J | one = A"), "f6: ByGroup10 before ByGroup1");
+
+    std::string self = "V=#ByGroup1";
+    std::vector<std::string> sv = {"#ByGroup1"};
+    substitute_bygroup_placeholders(self, sv); // would spin forever on the old loop
+    t.check_eq(self, std::string("V=#ByGroup1"), "f6: self-containing value terminates");
+
+    std::string twice = "#ByGroup1/#ByGroup1";
+    std::vector<std::string> tv = {"x"};
+    substitute_bygroup_placeholders(twice, tv);
+    t.check_eq(twice, std::string("x/x"), "f6: multiple occurrences replaced");
+
+    std::string emptyv = "a#ByGroup2b";
+    std::vector<std::string> ev = {"one", ""};
+    substitute_bygroup_placeholders(emptyv, ev);
+    t.check_eq(emptyv, std::string("ab"), "f6: empty value removes placeholder");
+  }
 
   return t.to_list();
 }

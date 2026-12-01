@@ -3,6 +3,7 @@
 // Builds the final .docx ZIP archive from emitted OOXML parts and media.
 
 #include "docx_emitter.h"
+#include "figure_refs.h"
 
 namespace kstfl {
 
@@ -34,16 +35,10 @@ void DocxEmitter::emit_package(const TFLDocument &doc, const std::string &output
     zip.add_entry(part.part_path, part.xml);
   }
 
-  // Embed figures
-  int img_idx = 4;
-  for (const auto &spec : doc.specs) {
-    if (spec.document.doc_type == DocType::Figure && !spec.figure_path.empty()) {
-      std::string ext = "png";
-      size_t dot = spec.figure_path.rfind('.');
-      if (dot != std::string::npos) ext = spec.figure_path.substr(dot + 1);
-      zip.add_file("word/media/image" + std::to_string(img_idx) + "." + ext, spec.figure_path);
-      img_idx++;
-    }
+  // Embed figures — same collect_figure_refs() set that produced the rels and
+  // the document.xml embed ids (F1 fix); media names carry the lowercased ext.
+  for (const auto &fig : collect_figure_refs(doc)) {
+    zip.add_file("word/media/" + fig.media_name, fig.src_path);
   }
 
   zip.close();

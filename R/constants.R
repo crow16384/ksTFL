@@ -762,15 +762,10 @@ NULL
 # PACKAGE-LEVEL CACHE ENVIRONMENTS
 # ============================================================
 
-#' Package-level cache for schema resolution
-#' 
-#' Used by .resolve_refs() in schema_serialize.R to cache resolved
-#' schema references across multiple spec serializations, reducing
-#' redundant JSON pointer resolution.
-#' 
-#' @keywords internal
-#' @noRd
-.schema_cache <- new.env(parent = emptyenv())
+# F17 cleanup (2026-12): a duplicate .schema_cache definition was removed
+# from this file. The single definition lives in schema_serialize.R, next to
+# its only users (.resolve_refs / .clear_schema_cache); the copy here was a
+# footgun whose shadowing depended on collation order.
 
 #' Package-level cache for style resolution
 #' 

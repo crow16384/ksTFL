@@ -3,6 +3,11 @@
 // Extracted from docx_emitter.cpp to keep emitter orchestration focused.
 
 #include "docx_emitter.h"
+#include "figure_refs.h"
+
+#include <Rcpp.h>
+
+#include <algorithm>
 
 namespace kstfl {
 
@@ -72,32 +77,25 @@ std::string DocxEmitter::emit_content_types(const TFLDocument &doc,
     w.end_element();
   }
 
-  bool has_png = false, has_jpg = false, has_svg = false;
-  for (const auto &spec : doc.specs) {
-    if (spec.document.doc_type == DocType::Figure) {
-      const auto &p = spec.figure_path;
-      if (p.find(".png") != std::string::npos) has_png = true;
-      if (p.find(".jpg") != std::string::npos || p.find(".jpeg") != std::string::npos) has_jpg = true;
-      if (p.find(".svg") != std::string::npos) has_svg = true;
+  // F3 fix: declare exactly the extensions ACTUALLY written (collect_figure_refs,
+  // lowercased once), one Default per distinct extension present.
+  {
+    std::vector<std::string> declared;
+    for (const auto &fig : collect_figure_refs(doc)) {
+      if (std::find(declared.begin(), declared.end(), fig.ext_lower) != declared.end()) continue;
+      const char *ct = figure_content_type(fig.ext_lower);
+      if (ct == nullptr || *ct == '\0') {
+        Rcpp::Rcerr << "[ksTFL] WARNING: figure extension '." << fig.ext_lower
+                    << "' has no known content type; media may not display\n";
+        declared.push_back(fig.ext_lower); // do not re-warn
+        continue;
+      }
+      w.start_element("Default");
+      w.attribute("Extension", fig.ext_lower);
+      w.attribute("ContentType", ct);
+      w.end_element();
+      declared.push_back(fig.ext_lower);
     }
-  }
-  if (has_png) {
-    w.start_element("Default");
-    w.attribute("Extension", "png");
-    w.attribute("ContentType", "image/png");
-    w.end_element();
-  }
-  if (has_jpg) {
-    w.start_element("Default");
-    w.attribute("Extension", "jpeg");
-    w.attribute("ContentType", "image/jpeg");
-    w.end_element();
-  }
-  if (has_svg) {
-    w.start_element("Default");
-    w.attribute("Extension", "svg");
-    w.attribute("ContentType", "image/svg+xml");
-    w.end_element();
   }
 
   w.end_element();
@@ -153,19 +151,14 @@ std::string DocxEmitter::emit_document_rels(const TFLDocument &doc,
   w.attribute("Target", "fontTable.xml");
   w.end_element();
 
-  int rid = 4;
-  for (const auto &spec : doc.specs) {
-    if (spec.document.doc_type == DocType::Figure) {
-      w.start_element("Relationship");
-      w.attribute("Id", "rId" + std::to_string(rid));
-      w.attribute("Type", RT_IMAGE);
-      std::string ext = "png";
-      size_t dot = spec.figure_path.rfind('.');
-      if (dot != std::string::npos) ext = spec.figure_path.substr(dot + 1);
-      w.attribute("Target", "media/image" + std::to_string(rid) + "." + ext);
-      w.end_element();
-      rid++;
-    }
+  // F1 fix: relationships only for RESOLVED figures, numbered identically to
+  // the ZIP media entries and the document.xml embed references.
+  for (const auto &fig : collect_figure_refs(doc)) {
+    w.start_element("Relationship");
+    w.attribute("Id", fig.rid);
+    w.attribute("Type", RT_IMAGE);
+    w.attribute("Target", "media/" + fig.media_name);
+    w.end_element();
   }
 
   for (const auto &part : hdr_ftr_parts) {
