@@ -37,6 +37,7 @@ src/*.a
 .DS_Store
 ._*
 Thumbs.db
+Icon*
 
 # Temporary files
 .tmp/

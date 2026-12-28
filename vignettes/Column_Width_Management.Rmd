@@ -49,9 +49,9 @@ widths are calculated:
     -   Participate in width calculations
     -   This is the default state for all columns
 2.  **LOCKED Columns** (width explicitly set via `colWidth`)
-    -   Maintain their exact specified width (unit: %, cm, or in)
+    -   Maintain their exact specified width (units: %, in, cm, mm, pt)
     -   Fixed during automatic recalculation
-    -   Can use relative (%) or absolute (cm, in) units
+    -   Can use relative (%) or absolute (in, cm, mm, pt) units
 3.  **UNLOCKED Columns** (no `colWidth` set)
     -   Automatically recalculated to fill available space
     -   Normalized proportionally based on initial auto-detected weights
@@ -166,7 +166,7 @@ spec <- create_table(data) |>
 # - Other columns: share the remaining percentage pool proportionally
 ```
 
-**Important:** Fixed-unit columns (cm, in) keep their exact width at
+**Important:** Fixed-unit columns (in, cm, mm, pt) keep their exact width at
 render. They do not shrink the percentage pool that the R-layer
 recalculation works with, but the renderer resolves every percentage
 column against the space left *after* the fixed columns are placed —
@@ -299,14 +299,29 @@ tfl_set_options(autoColWidth = TRUE)
 
 ## Validation and Constraints
 
+### Width Strings
+
+`colWidth` takes a number followed immediately by one unit. Use a leading
+digit for decimals, as in `"0.5in"`, and lowercase letters for units.
+`"2IN"`, `".5in"`, `"2 cm"`, `"100px"`, `"-2cm"`, and `"2in3cm"` are
+invalid.
+
+Column widths and figure sizes (`figureWidth` and `figureHeight`) accept
+`%`, `in`, `cm`, `mm`, and `pt`. The `contentWidth` setting accepts
+`%`, `in`, and `cm`. Use `"1.8cm"` for `contentWidth` when you need the
+same measurement as `"18mm"`.
+
 ### Width Floors and the Unlocked Reserve
 
-Two different constants apply to widths:
+Explicit widths have these minimums:
 
 - Relative widths (%) you set yourself: minimum 0.5%
-- Absolute widths (cm, in) you set yourself: minimum 0.2cm (~0.08in)
-- `minColWidth` (default 0.5%): the space the validator reserves for each
-  column that stays UNLOCKED when you lock another one
+- Absolute widths (in, cm, mm, pt) you set yourself: minimum 0.2 cm
+  (`"2mm"` and `"6pt"` pass, while `"1.9mm"` and `"5.6pt"` fail)
+
+`minColWidth` reserves percentage space for unlocked columns. Its
+default is 0.5% per column, and it can be set independently of the
+minimum for explicit widths.
 
 ```{r min-width-error, error=TRUE}
 # This will error:
@@ -324,8 +339,9 @@ lower it. What `minColWidth` controls is the space check below.
 
 ### Space Constraint Validation
 
-ksTFL prevents you from locking widths that leave insufficient space for
-the columns that stay unlocked:
+ksTFL checks whether a relative width leaves enough percentage space for
+the columns that stay unlocked. Fixed widths can extend the table beyond
+the available page width.
 
 ```{r space-constraint-error, error=TRUE}
 # 5 columns, minColWidth = 0.5% (default):
@@ -344,10 +360,15 @@ spec <- create_table(data) |>
 # i Reduce the proposed width or adjust other locked widths
 ```
 
-Rule of thumb: while any column stays unlocked, locked relative widths
-must sum to at most 99.5% — the validator keeps the `minColWidth`
-reserve for the last unlocked column, and the error names your exact
-allowed maximum.
+With the default `minColWidth` of 0.5%, one unlocked column leaves at
+most 99.5% for percentage locks. More unlocked columns reduce that
+maximum. The error reports the allowed maximum for the proposed lock.
+
+The budget check applies to percentage locks. Five columns locked at
+`"3in"` each produce a 15-inch grid, and five at `"76mm"` each produce a
+grid about 14.96 inches wide. Both can exceed the printable width without
+a width warning. Add up your fixed widths and compare the total with the
+printable width.
 
 ### Using `minColWidth`
 
@@ -503,7 +524,7 @@ to modify them.
 -   **Auto-recalculation**: Triggered when you lock widths (if enabled)
 -   **Validation**: Minimum thresholds and space constraints prevent
     errors
--   **Flexibility**: Mix relative (%) and absolute (cm, in) units
+-   **Flexibility**: Mix relative (%) and absolute (in, cm, mm, pt) units
 -   **Control**: Disable auto-recalculation for manual width management
 
 For more examples, see:

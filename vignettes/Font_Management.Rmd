@@ -182,7 +182,7 @@ When the package is attached, it prints a concise summary if any target fonts
 are using fallbacks:
 
 ```
-ksTFL v0.12.5 - Clinical TFL Framework
+ksTFL v0.12.6 - Clinical TFL Framework
 For help, type: ??ksTFL
 Note: 3 font(s) using fallback: Georgia, Verdana, Trebuchet MS
 Run tfl_font_status() for details.

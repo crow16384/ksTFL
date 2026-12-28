@@ -595,7 +595,8 @@ spec <- define_cols(spec, c(mpg, cyl, hp),
 | Indents (`s_indents`), margins (`p_margins`)        | `in`, `cm`, `mm`, `pt`  |
 | Row height (`row_height`)                           | `pt`, `in`, `cm`, `mm`, or `"auto"` |
 | Spacer rows (`topEmptyLine`/`bottomEmptyLine`)      | `pt`, `in`, `cm`, `mm`  |
-| Column widths (`colWidth`), content width (`contentWidth`) | `%`, `in`, `cm`   |
+| Column widths (`colWidth`)                         | `%`, `in`, `cm`, `mm`, `pt` |
+| Content width (`contentWidth`)                      | `%`, `in`, `cm`          |
 | Figure sizes (`figureWidth`/`figureHeight`)         | `%`, `in`, `cm`, `mm`, `pt` |
 
 ### Color names

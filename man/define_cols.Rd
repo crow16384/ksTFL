@@ -45,7 +45,9 @@ Cannot set \code{colWidth} for invisible columns (error raised if attempted).}
 
 \item{isGrouping}{Whether column defines groups (length 1 or length of cols; \code{NA} skips that position)}
 
-\item{isPaging}{Whether column defines pages (length 1 or length of cols; \code{NA} skips that position)}
+\item{isPaging}{Whether column defines pages (length 1 or length of cols; \code{NA} skips that position).
+Value changes force a HARD page break (a new page starts even when the
+current one has room). See also \code{isGrouping}.}
 
 \item{labelStyleRef}{List of style names to be applied. Provided styles will be merged with last-win strategy for report.
 Can be: single string (recycled), character vector from \code{\link{f_combine}} (recycled),
@@ -70,8 +72,8 @@ Use \code{NA} as a list element to skip updating \code{labelStyleRef} for that c
 \code{NA} skips that position — the column's width is left unchanged). Optional.
 When at least one non-\code{NA} value is specified, affected columns are marked as LOCKED and
 automatic recalculation of remaining unlocked columns is triggered if \code{autoColWidth = TRUE}
-in \code{tfl_set_options()}. Locked columns maintain their exact width while unlocked columns
-normalize to fill remaining available space.}
+in \code{tfl_set_options()}. Percentage widths are relative to the space left after
+fixed-width columns are placed.}
 
 \item{valueStyleRef}{Style names to apply to cell values. Provided styles will be merged with last-win strategy for report.
 Use \code{NA} as a list element to skip updating \code{valueStyleRef} for that column.}
@@ -102,7 +104,6 @@ UNLOCKED columns are automatically recalculated (if \code{autoColWidth = TRUE}, 
 \item Only VISIBLE UNLOCKED columns participate in recalculation
 \item Locked columns (any unit) maintain their exact specified width
 \item Unlocked visible columns normalize proportionally to fill remaining available space
-\item All visible columns' widths sum to 100\% with 1 decimal place precision
 \item Invisible columns stay at "0.0cm" and don't affect other widths
 }
 To disable auto-recalculation, use \code{tfl_set_options(autoColWidth = FALSE)}.

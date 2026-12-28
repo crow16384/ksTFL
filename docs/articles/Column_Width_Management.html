@@ -30,7 +30,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ksTFL</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.12.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.12.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -90,7 +90,7 @@
                         <h4 data-toc-skip class="author">ksTFL
 Development Team</h4>
             
-            <h4 data-toc-skip class="date">2026-12-01</h4>
+            <h4 data-toc-skip class="date">2026-12-28</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/crow16384/ksTFL/blob/HEAD/vignettes/Column_Width_Management.Rmd" class="external-link"><code>vignettes/Column_Width_Management.Rmd</code></a></small>
       <div class="d-none name"><code>Column_Width_Management.Rmd</code></div>
@@ -128,9 +128,9 @@ how widths are calculated:</p>
 <strong>LOCKED Columns</strong> (width explicitly set via
 <code>colWidth</code>)
 <ul>
-<li>Maintain their exact specified width (unit: %, cm, or in)</li>
+<li>Maintain their exact specified width (units: %, in, cm, mm, pt)</li>
 <li>Fixed during automatic recalculation</li>
-<li>Can use relative (%) or absolute (cm, in) units</li>
+<li>Can use relative (%) or absolute (in, cm, mm, pt) units</li>
 </ul>
 </li>
 <li>
@@ -255,9 +255,9 @@ fill the segment.</p>
 <span><span class="co"># - id: 2.5cm (LOCKED, absolute)</span></span>
 <span><span class="co"># - patient_id: 20% (LOCKED, relative)</span></span>
 <span><span class="co"># - Other columns: share the remaining percentage pool proportionally</span></span></code></pre></div>
-<p><strong>Important:</strong> Fixed-unit columns (cm, in) keep their
-exact width at render. They do not shrink the percentage pool that the
-R-layer recalculation works with, but the renderer resolves every
+<p><strong>Important:</strong> Fixed-unit columns (in, cm, mm, pt) keep
+their exact width at render. They do not shrink the percentage pool that
+the R-layer recalculation works with, but the renderer resolves every
 percentage column against the space left <em>after</em> the fixed
 columns are placed — a percentage width is a share of the remaining
 area, not of the full page.</p>
@@ -410,18 +410,34 @@ widths externally</li>
 <h2 id="validation-and-constraints">Validation and Constraints<a class="anchor" aria-label="anchor" href="#validation-and-constraints"></a>
 </h2>
 <div class="section level3">
+<h3 id="width-strings">Width Strings<a class="anchor" aria-label="anchor" href="#width-strings"></a>
+</h3>
+<p><code>colWidth</code> takes a number followed immediately by one
+unit. Use a leading digit for decimals, as in <code>"0.5in"</code>, and
+lowercase letters for units. <code>"2IN"</code>, <code>".5in"</code>,
+<code>"2 cm"</code>, <code>"100px"</code>, <code>"-2cm"</code>, and
+<code>"2in3cm"</code> are invalid.</p>
+<p>Column widths and figure sizes (<code>figureWidth</code> and
+<code>figureHeight</code>) accept <code>%</code>, <code>in</code>,
+<code>cm</code>, <code>mm</code>, and <code>pt</code>. The
+<code>contentWidth</code> setting accepts <code>%</code>,
+<code>in</code>, and <code>cm</code>. Use <code>"1.8cm"</code> for
+<code>contentWidth</code> when you need the same measurement as
+<code>"18mm"</code>.</p>
+</div>
+<div class="section level3">
 <h3 id="width-floors-and-the-unlocked-reserve">Width Floors and the Unlocked Reserve<a class="anchor" aria-label="anchor" href="#width-floors-and-the-unlocked-reserve"></a>
 </h3>
-<p>Two different constants apply to widths:</p>
+<p>Explicit widths have these minimums:</p>
 <ul>
 <li>Relative widths (%) you set yourself: minimum 0.5%</li>
-<li>Absolute widths (cm, in) you set yourself: minimum 0.2cm
-(~0.08in)</li>
-<li>
-<code>minColWidth</code> (default 0.5%): the space the validator
-reserves for each column that stays UNLOCKED when you lock another
-one</li>
+<li>Absolute widths (in, cm, mm, pt) you set yourself: minimum 0.2 cm
+(<code>"2mm"</code> and <code>"6pt"</code> pass, while
+<code>"1.9mm"</code> and <code>"5.6pt"</code> fail)</li>
 </ul>
+<p><code>minColWidth</code> reserves percentage space for unlocked
+columns. Its default is 0.5% per column, and it can be set independently
+of the minimum for explicit widths.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># This will error:</span></span>
 <span><span class="va">spec</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/create_table.html">create_table</a></span><span class="op">(</span><span class="va">data</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -438,8 +454,9 @@ one</li>
 <div class="section level3">
 <h3 id="space-constraint-validation">Space Constraint Validation<a class="anchor" aria-label="anchor" href="#space-constraint-validation"></a>
 </h3>
-<p>ksTFL prevents you from locking widths that leave insufficient space
-for the columns that stay unlocked:</p>
+<p>ksTFL checks whether a relative width leaves enough percentage space
+for the columns that stay unlocked. Fixed widths can extend the table
+beyond the available page width.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># 5 columns, minColWidth = 0.5% (default):</span></span>
 <span><span class="co"># the 4 unlocked columns need 4 x 0.5% = 2% of the space.</span></span>
@@ -455,10 +472,15 @@ for the columns that stay unlocked:</p>
 <span><span class="co"># i After this change, 4 columns need 2% total. Remaining space available: 1%.</span></span>
 <span><span class="co"># i Maximum allowed relative width for `id`: 98.0%</span></span>
 <span><span class="co"># i Reduce the proposed width or adjust other locked widths</span></span></code></pre></div>
-<p>Rule of thumb: while any column stays unlocked, locked relative
-widths must sum to at most 99.5% — the validator keeps the
-<code>minColWidth</code> reserve for the last unlocked column, and the
-error names your exact allowed maximum.</p>
+<p>With the default <code>minColWidth</code> of 0.5%, one unlocked
+column leaves at most 99.5% for percentage locks. More unlocked columns
+reduce that maximum. The error reports the allowed maximum for the
+proposed lock.</p>
+<p>The budget check applies to percentage locks. Five columns locked at
+<code>"3in"</code> each produce a 15-inch grid, and five at
+<code>"76mm"</code> each produce a grid about 14.96 inches wide. Both
+can exceed the printable width without a width warning. Add up your
+fixed widths and compare the total with the printable width.</p>
 </div>
 <div class="section level3">
 <h3 id="using-mincolwidth">Using <code>minColWidth</code><a class="anchor" aria-label="anchor" href="#using-mincolwidth"></a>
@@ -653,8 +675,8 @@ determine width behavior</li>
 <strong>Validation</strong>: Minimum thresholds and space
 constraints prevent errors</li>
 <li>
-<strong>Flexibility</strong>: Mix relative (%) and absolute (cm, in)
-units</li>
+<strong>Flexibility</strong>: Mix relative (%) and absolute (in, cm,
+mm, pt) units</li>
 <li>
 <strong>Control</strong>: Disable auto-recalculation for manual
 width management</li>

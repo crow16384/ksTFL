@@ -30,7 +30,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ksTFL</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.12.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.12.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -90,7 +90,7 @@
                         <h4 data-toc-skip class="author">ksTFL
 Development Team</h4>
             
-            <h4 data-toc-skip class="date">2026-12-01</h4>
+            <h4 data-toc-skip class="date">2026-12-28</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/crow16384/ksTFL/blob/HEAD/vignettes/Styling_Guide_with_ksTFL.Rmd" class="external-link"><code>vignettes/Styling_Guide_with_ksTFL.Rmd</code></a></small>
       <div class="d-none name"><code>Styling_Guide_with_ksTFL.Rmd</code></div>
@@ -766,13 +766,19 @@ or <code>"auto"</code>
 </td>
 </tr>
 <tr class="odd">
-<td>Column widths (<code>colWidth</code>), content width
-(<code>contentWidth</code>)</td>
+<td>Column widths (<code>colWidth</code>)</td>
+<td>
+<code>%</code>, <code>in</code>, <code>cm</code>, <code>mm</code>,
+<code>pt</code>
+</td>
+</tr>
+<tr class="even">
+<td>Content width (<code>contentWidth</code>)</td>
 <td>
 <code>%</code>, <code>in</code>, <code>cm</code>
 </td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Figure sizes
 (<code>figureWidth</code>/<code>figureHeight</code>)</td>
 <td>
@@ -1464,7 +1470,7 @@ steps)</td>
 <span>  <span class="fu"><a href="../reference/s_font.html">s_font</a></span><span class="op">(</span>bold <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
 <span>  <span class="fu"><a href="../reference/s_paragraph.html">s_paragraph</a></span><span class="op">(</span>spacing <span class="op">=</span> <span class="fu"><a href="../reference/s_spacing.html">s_spacing</a></span><span class="op">(</span>before <span class="op">=</span> <span class="st">"4pt"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">spec</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compute_cols.html">compute_cols</a></span><span class="op">(</span><span class="va">spec</span>, <span class="fu">firstOf</span><span class="op">(</span><span class="va">group</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="../reference/c_style.html">c_style</a></span><span class="op">(</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/everything.html" class="external-link">everything</a></span><span class="op">(</span><span class="op">)</span>, styleRef <span class="op">=</span> <span class="fu"><a href="../reference/f_combine.html">f_combine</a></span><span class="op">(</span><span class="st">"group_hdr"</span>, <span class="st">"bg_gray"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span>  <span class="fu"><a href="../reference/c_style.html">c_style</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/tidyselect/man/everything.html" class="external-link">everything</a></span><span class="op">(</span><span class="op">)</span>, styleRef <span class="op">=</span> <span class="fu"><a href="../reference/f_combine.html">f_combine</a></span><span class="op">(</span><span class="st">"group_hdr"</span>, <span class="st">"bg_gray"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="table-width-shrink-atoms-tw_">Table-width shrink atoms (<code>tw_*</code>)<a class="anchor" aria-label="anchor" href="#table-width-shrink-atoms-tw_"></a>

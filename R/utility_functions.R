@@ -555,7 +555,7 @@ utils::globalVariables(
       "cm" = value,
       "in" = value * 2.54,        # 1 inch = 2.54 cm
       "mm" = value / 10,          # 10 mm = 1 cm
-      "pt" = value * 0.0353,      # 1 point ~ 0.0353 cm
+      "pt" = value * (2.54 / 72), # 72 points = 1 inch
       value  # fallback to original if unknown unit
     )
     

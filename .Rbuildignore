@@ -37,5 +37,7 @@ cclsp.json$
 ^src/vendor/\.clang-format$
 ^cran-comments\.md$
 ^tools/sync_local_vignette_help\.R$
+^tools/update-version\.R$
 ^inst/extdata($|/)
 ^codemeta\.json$
+^Icon[\r\n]*$

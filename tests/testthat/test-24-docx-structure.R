@@ -119,6 +119,26 @@ test_that("table grid geometry: one w:gridCol per visible column; widths sum pos
   expect_gt(widths[1], 0)  # explicit colWidth honoured at least as nonzero dxa
 })
 
+test_that("millimeters and points render like equivalent fixed column widths", {
+  with_clean_options({
+    spec <- create_table(data.frame(a = 1, b = 2, c = 3, d = 4)) |>
+      define_cols(c, colWidth = "20%")
+    fixed_widths <- list(metric_points = c("18mm", "30pt"),
+                         cm_inches = c("1.8cm", "0.4166666666666667in"))
+
+    grids <- lapply(names(fixed_widths), function(name) {
+      report <- define_cols(spec, c(a, b), colWidth = fixed_widths[[name]])
+      path <- render_spec(report, name)
+      grid <- rx_all(docx_part_text(path), "(?s)<w:tblGrid>.*?</w:tblGrid>")[1]
+      as.integer(rx_group(grid, '<w:gridCol w:w="(\\d+)"', 1))
+    })
+
+    expect_length(grids[[1]], 4L)
+    expect_identical(grids[[1]][1:2], c(1020L, 600L))
+    expect_identical(grids[[1]], grids[[2]])
+  })
+})
+
 test_that("isContinues=FALSE splits long tables into per-page <w:tbl>; TRUE keeps one table", {
   # (verified 2026-09-29; also relevant to trap 11 in the coder skill)
   big <- data.frame(lab = paste0("r", 1:60), val = as.numeric(1:60))

@@ -42,7 +42,10 @@ short content (figures, text, small tables). Default \code{FALSE}.}
 One of \code{"doc_footer"} (place inside the Word footer, below footer rows),
 \code{"repeated"} (place under the table on every page),
 or \code{"last_page"} (place under the table on the last page only).
-Default \code{"repeated"}.}
+Default \code{"repeated"}. Any other value is rejected.
+NOTE: \code{"doc_footer"} renders the footnote into the section's footer part;
+a footer part is created automatically even without \code{add_footer()}
+(pairing is no longer required).}
 
 \item{hasData}{Logical. Whether this spec has data to render. Set to \code{TRUE}
 for tables with data rows. When \code{FALSE}, the body text (if any) is
@@ -57,8 +60,15 @@ e.g. \code{"6pt"}. Use \code{NULL} to disable. \code{"0pt"} is treated as no spa
 \item{docTemplate}{Character. Template to use for rendering. Accepts either:
 \itemize{
 \item Name of a bundled template (see \code{\link[=tfl_list_templates]{tfl_list_templates()}}).
-\item Full path to a custom styles JSON file.
-}}
+\item Path to a custom styles JSON file (absolute or relative).
+}
+A RELATIVE path is checked at authoring time against the session working
+directory and stored verbatim in the spec; at render time it resolves
+against the RENDER working directory first and, when not found there,
+against the directory of the spec JSON (and its parent) — so replaying a
+saved report from another directory finds the template as long as it sits
+next to the saved spec. Only if every candidate misses does the package
+warn and fall back to \code{Default}.}
 
 \item{figureWidth}{Figure width with units, e.g. \code{"6in"}, \code{"70\%"},
 \code{"16.51cm"}. Only relevant for \code{docType = "Figure"}.}
@@ -76,8 +86,24 @@ falls back cairo -> svg -> png with a warning.}
 One of \code{"fixed"} (exact \code{figureWidth} x \code{figureHeight}; a missing
 dimension is inferred from the 6:4 default ratio), \code{"fitWidth"} (figure
 box stretched to the page content width, aspect ratio taken from
-figureWidth/figureHeight — NOT from the source image), or \code{"fitPage"}
-(largest box of that same aspect ratio fitting the content area).}
+figureWidth/figureHeight — NOT from the source image), \code{"fitPage"}
+(largest box of that same aspect ratio fitting the content area), or
+\code{"fitKeepAR"} (the SOURCE image aspect is read from the embedded file —
+PNG/JPEG header or SVG width/height/viewBox — and fitted into the page
+content area; \code{figureWidth}/\code{figureHeight} are ignored with a warning;
+the picture is never distorted, small images are upscaled to the width,
+portrait-tall ones are limited by the reserved height). If the source
+size cannot be read, fitKeepAR falls back to fitWidth behavior once +
+warning.
+fixed/fitWidth/fitPage do NOT inspect the embedded image — the source
+file's own proportions are honored only when \code{figureWidth}/\code{figureHeight}
+match them. Set explicit W/H equal to the source aspect ratio to avoid
+distortion — or just use \code{figureScaleMode = "fitKeepAR"}. ggplot objects
+are exported at the requested size, so their AR always matches the box.
+For Figure specs the rendering CAPTION is the \code{add_subtitle()}
+text, positioned by the template key \code{figureStyle.caption.position}
+(\code{"above"} — default — or \code{"below"} the image); \code{add_title()} always
+stays above the image and cannot act as a caption.}
 }
 \value{
 Updated spec object

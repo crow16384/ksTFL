@@ -1,3 +1,9 @@
+# ksTFL 0.12.6
+
+* `define_cols(colWidth = ...)` accepts fixed widths in millimeters and
+  points, such as `"18mm"` and `"30pt"`. Percentage widths use the space
+  left after fixed-width columns are placed.
+
 # ksTFL 0.12.5
 
 ## Output you can trust

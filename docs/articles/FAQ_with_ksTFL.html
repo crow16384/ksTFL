@@ -30,7 +30,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ksTFL</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.12.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.12.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -90,7 +90,7 @@
                         <h4 data-toc-skip class="author">ksTFL
 Development Team</h4>
             
-            <h4 data-toc-skip class="date">2026-12-01</h4>
+            <h4 data-toc-skip class="date">2026-12-28</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/crow16384/ksTFL/blob/HEAD/vignettes/FAQ_with_ksTFL.Rmd" class="external-link"><code>vignettes/FAQ_with_ksTFL.Rmd</code></a></small>
       <div class="d-none name"><code>FAQ_with_ksTFL.Rmd</code></div>
@@ -329,7 +329,7 @@ expected?<a class="anchor" aria-label="anchor" href="#why-does-firstof-mark-more
 — run-length encoding. On a column like <code>GROUP = A, B, A</code>,
 <code>firstOf(GROUP)</code> is TRUE on all three rows: each
 <code>A</code> starts a new run. ksTFL never re-sorts your rows;
-<code><a href="https://dplyr.tidyverse.org/reference/arrange.html" class="external-link">arrange()</a></code> the input by the grouping columns before
+<code><a href="https://rdrr.io/pkg/dplyr/man/arrange.html" class="external-link">arrange()</a></code> the input by the grouping columns before
 <code><a href="../reference/create_table.html">create_table()</a></code>, and the helpers simply mark the run
 boundaries you meant.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
@@ -754,7 +754,7 @@ below.</p>
 <code>c_addrow()</code><a class="anchor" aria-label="anchor" href="#pattern-a-detail-rows-only-hierarchy-injected-with-c_addrow"></a>
 </h4>
 <div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">dt</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tribble.html" class="external-link">tribble</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">dt</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/tibble/man/tribble.html" class="external-link">tribble</a></span><span class="op">(</span></span>
 <span>  <span class="op">~</span><span class="va">PARAM</span>, <span class="op">~</span><span class="va">VISIT</span>, <span class="op">~</span><span class="va">STATISTICS</span>, <span class="op">~</span><span class="va">VALUE</span>,</span>
 <span>  <span class="st">"ALT"</span>, <span class="st">"Visit 1"</span>, <span class="st">"Mean"</span>, <span class="fl">1L</span>,</span>
 <span>  <span class="st">"ALT"</span>, <span class="st">"Visit 1"</span>, <span class="st">"Median"</span>, <span class="fl">2L</span>,</span>
@@ -793,7 +793,7 @@ inserts the hierarchy at run boundaries. Sort by <code>PARAM</code>,
 <code>c_merge()</code><a class="anchor" aria-label="anchor" href="#pattern-b-placeholder-hierarchy-rows-in-data-collapsed-with-c_merge"></a>
 </h4>
 <div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">dt</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tribble.html" class="external-link">tribble</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">dt</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/tibble/man/tribble.html" class="external-link">tribble</a></span><span class="op">(</span></span>
 <span>  <span class="op">~</span><span class="va">PARAM</span>, <span class="op">~</span><span class="va">VISIT</span>, <span class="op">~</span><span class="va">STATISTICS</span>, <span class="op">~</span><span class="va">VALUE</span>,</span>
 <span>  <span class="st">"ALT"</span>, <span class="st">"Visit 1"</span>, <span class="cn">NA</span>, <span class="cn">NA</span>,</span>
 <span>  <span class="st">"ALT"</span>, <span class="st">"Visit 1"</span>, <span class="cn">NA</span>, <span class="cn">NA</span>,</span>
@@ -1036,11 +1036,11 @@ the current set.</p>
 <span><span class="va">meta_index</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/list_reports.html">list_reports</a></span><span class="op">(</span><span class="st">"meta"</span>, sort_by <span class="op">=</span> <span class="st">"doc_file"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Keep only latest entries</span></span>
-<span><span class="va">latest</span> <span class="op">&lt;-</span> <span class="va">meta_index</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">is_latest</span><span class="op">)</span></span>
+<span><span class="va">latest</span> <span class="op">&lt;-</span> <span class="va">meta_index</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">is_latest</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Optional: filter by document name patterns</span></span>
-<span><span class="va">tables_and_figures</span> <span class="op">&lt;-</span> <span class="va">latest</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"table|figure"</span>, <span class="va">doc_file</span>, ignore.case <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">tables_and_figures</span> <span class="op">&lt;-</span> <span class="va">latest</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"table|figure"</span>, <span class="va">doc_file</span>, ignore.case <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Combine into one document</span></span>
 <span><span class="fu"><a href="../reference/replay_report.html">replay_report</a></span><span class="op">(</span></span>
@@ -1067,7 +1067,7 @@ attempting validation or replay.</p>
 <span></span>
 <span><span class="co"># Read metadata index</span></span>
 <span><span class="va">meta_index</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/list_reports.html">list_reports</a></span><span class="op">(</span><span class="st">"meta"</span>, sort_by <span class="op">=</span> <span class="st">"doc_file"</span><span class="op">)</span></span>
-<span><span class="va">latest</span> <span class="op">&lt;-</span> <span class="va">meta_index</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">is_latest</span><span class="op">)</span></span>
+<span><span class="va">latest</span> <span class="op">&lt;-</span> <span class="va">meta_index</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">is_latest</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Scan output folder for actual DOCX files</span></span>
 <span><span class="va">docx_on_disk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span></span>
@@ -1078,12 +1078,12 @@ attempting validation or replay.</p>
 <span><span class="va">docx_on_disk</span> <span class="op">&lt;-</span> <span class="va">docx_on_disk</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/startsWith.html" class="external-link">startsWith</a></span><span class="op">(</span><span class="va">docx_on_disk</span>, <span class="st">"~$"</span><span class="op">)</span><span class="op">]</span> <span class="co"># Skip temp files</span></span>
 <span></span>
 <span><span class="co"># Inner join - keep only entries with both metadata and file</span></span>
-<span><span class="va">matched</span> <span class="op">&lt;-</span> <span class="va">latest</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate-joins.html" class="external-link">inner_join</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span>doc_file <span class="op">=</span> <span class="va">docx_on_disk</span><span class="op">)</span>,</span>
+<span><span class="va">matched</span> <span class="op">&lt;-</span> <span class="va">latest</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/mutate-joins.html" class="external-link">inner_join</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/pkg/tibble/man/tibble.html" class="external-link">tibble</a></span><span class="op">(</span>doc_file <span class="op">=</span> <span class="va">docx_on_disk</span><span class="op">)</span>,</span>
 <span>    by <span class="op">=</span> <span class="st">"doc_file"</span></span>
-<span>  <span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/arrange.html" class="external-link">arrange</a></span><span class="op">(</span><span class="va">doc_file</span>, <span class="va">datetime</span><span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/arrange.html" class="external-link">arrange</a></span><span class="op">(</span><span class="va">doc_file</span>, <span class="va">datetime</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span></span>
 <span>  <span class="st">"Matched: %d of %d latest entries have corresponding DOCX files\n"</span>,</span>

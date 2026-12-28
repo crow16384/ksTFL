@@ -14,7 +14,7 @@ Multiple calls merge with last-win strategy."><meta property="og:image" content=
 
     <a class="navbar-brand me-2" href="../index.html">ksTFL</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.12.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.12.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -129,7 +129,9 @@ Cannot set <code>colWidth</code> for invisible columns (error raised if attempte
 
 
 <dt id="arg-ispaging">isPaging<a class="anchor" aria-label="anchor" href="#arg-ispaging"></a></dt>
-<dd><p>Whether column defines pages (length 1 or length of cols; <code>NA</code> skips that position)</p></dd>
+<dd><p>Whether column defines pages (length 1 or length of cols; <code>NA</code> skips that position).
+Value changes force a HARD page break (a new page starts even when the
+current one has room). See also <code>isGrouping</code>.</p></dd>
 
 
 <dt id="arg-labelstyleref">labelStyleRef<a class="anchor" aria-label="anchor" href="#arg-labelstyleref"></a></dt>
@@ -168,8 +170,8 @@ Use <code>NA</code> as a list element to skip updating <code>labelStyleRef</code
 <code>NA</code> skips that position — the column's width is left unchanged). Optional.
 When at least one non-<code>NA</code> value is specified, affected columns are marked as LOCKED and
 automatic recalculation of remaining unlocked columns is triggered if <code>autoColWidth = TRUE</code>
-in <code><a href="tfl_set_options.html">tfl_set_options()</a></code>. Locked columns maintain their exact width while unlocked columns
-normalize to fill remaining available space.</p></dd>
+in <code><a href="tfl_set_options.html">tfl_set_options()</a></code>. Percentage widths are relative to the space left after
+fixed-width columns are placed.</p></dd>
 
 
 <dt id="arg-valuestyleref">valueStyleRef<a class="anchor" aria-label="anchor" href="#arg-valuestyleref"></a></dt>
@@ -192,7 +194,6 @@ Use <code>NA</code> as a list element to skip updating <code>valueStyleRef</code
 UNLOCKED columns are automatically recalculated (if <code>autoColWidth = TRUE</code>, the default):</p><ul><li><p>Only VISIBLE UNLOCKED columns participate in recalculation</p></li>
 <li><p>Locked columns (any unit) maintain their exact specified width</p></li>
 <li><p>Unlocked visible columns normalize proportionally to fill remaining available space</p></li>
-<li><p>All visible columns' widths sum to 100% with 1 decimal place precision</p></li>
 <li><p>Invisible columns stay at "0.0cm" and don't affect other widths</p></li>
 </ul><p>To disable auto-recalculation, use <code>tfl_set_options(autoColWidth = FALSE)</code>.</p>
 <p>Invisible Column Behavior:</p><ul><li><p><code>isVisible = FALSE</code> automatically sets <code>colWidth = "0.0cm"</code></p></li>

@@ -8,7 +8,7 @@
   "codeRepository": "https://crow16384.github.io/ksTFL/",
   "issueTracker": "https://github.com/crow16384/ksTFL/issues",
   "license": "https://spdx.org/licenses/GPL-3.0",
-  "version": "0.12.0",
+  "version": "0.12.6",
   "programmingLanguage": {
     "@type": "ComputerLanguage",
     "name": "R",
@@ -218,7 +218,7 @@
       ],
       "name": "ksTFL: Framework for Clinical Tables, Figures, and Listings",
       "url": "https://crow16384.github.io/ksTFL/, https://crow16384.r-universe.dev/ksTFL",
-      "description": "R package version 0.12.0"
+      "description": "R package version 0.12.6"
     }
   ]
 }

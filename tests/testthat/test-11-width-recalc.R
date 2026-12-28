@@ -479,7 +479,7 @@ test_that("define_cols() rejects fixed width below 0.2cm", {
   )
 })
 
-test_that("define_cols() accepts equivalent fixed widths (cm, in, mm conversions)", {
+test_that("define_cols() applies the fixed-width minimum across units", {
   spec <- create_table(test_df_simple)
   
   # These should all be approximately equivalent to 0.2cm and should pass
@@ -491,12 +491,42 @@ test_that("define_cols() accepts equivalent fixed widths (cm, in, mm conversions
 
   spec <- create_table(test_df_simple)
   expect_no_error(spec <- define_cols(spec, id, colWidth = "0.08in"))
+  expect_no_error(define_cols(spec, id, colWidth = "2mm"))
+  expect_no_error(define_cols(spec, id, colWidth = "5.67pt"))
+  expect_error(define_cols(spec, id, colWidth = "1.99mm"), "below minimum allowed")
+  expect_error(define_cols(spec, id, colWidth = "5.669pt"), "below minimum allowed")
   
   # Below minimum in equivalent units should fail
   expect_error(
     define_cols(spec, id, colWidth = "0.15cm"),  # 0.15cm < 0.2cm
     "below minimum allowed"
   )
+})
+
+test_that("define_cols() records millimeter and point widths as fixed locks", {
+  spec <- create_table(test_df_simple) |>
+    define_cols(c(id, value), colWidth = c("18mm", "30pt"))
+
+  expect_identical(spec$columns$id$format$colWidth, "18mm")
+  expect_identical(spec$columns$value$format$colWidth, "30pt")
+  expect_identical(spec$.metadata$colWidths$id[c("unit", "value", "locked")],
+                   list(unit = "mm", value = 18, locked = TRUE))
+  expect_identical(spec$.metadata$colWidths$value[c("unit", "value", "locked")],
+                   list(unit = "pt", value = 30, locked = TRUE))
+  expect_false(spec$.metadata$colWidths$ratio$locked)
+})
+
+test_that("new column width units keep strict syntax and the content width contract", {
+  spec <- create_table(test_df_simple)
+
+  for (width in c("100px", "2 cm", ".5in", "-2cm", "2IN", "2in3cm",
+                  "18 mm", "30PT")) {
+    expect_error(define_cols(spec, id, colWidth = width), "Invalid format")
+  }
+  for (width in c("18mm", "30pt")) {
+    expect_error(set_document(spec, contentWidth = width), "Invalid format")
+    expect_error(tfl_set_options(contentWidth = width), "Invalid format")
+  }
 })
 
 test_that("minimum width error messages show helpful conversion info", {

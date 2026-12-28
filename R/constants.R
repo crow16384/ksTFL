@@ -219,9 +219,9 @@ NULL
 #' @noRd
 .const_pattern_table_empty_line <- "^[0-9]+(\\.[0-9]+)?(pt|in|cm|mm)$"
 
-#' Pattern for column width (allows %, in, cm)
+#' Pattern for column width (allows %, in, cm, mm, pt)
 #' @noRd
-.const_pattern_col_width <- "^\\d+(\\.\\d+)?(%|in|cm)$"
+.const_pattern_col_width <- "^\\d+(\\.\\d+)?(%|in|cm|mm|pt)$"
 
 #' Pattern for content width (allows %, in, cm)
 #' @noRd

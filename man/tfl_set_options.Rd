@@ -71,8 +71,11 @@ warning. \code{dpi} is ignored for \code{"cairo"} (vector output).}
 content area. One of \code{"fixed"} (use figureWidth/figureHeight as given;
 a missing dimension is inferred from the default 6:4 ratio), \code{"fitWidth"}
 (stretch to the content-box width using the W/H-provided aspect ratio),
-or \code{"fitPage"} (largest size of the same aspect ratio that fits the
-remaining content area). Default \code{"fixed"}.}
+\code{"fitPage"} (largest size of the same aspect ratio that fits the
+remaining content area), or \code{"fitKeepAR"} (read the aspect ratio from
+the embedded source image — PNG/JPEG header or SVG width/height/viewBox —
+and fit it into the page content area; figureWidth/figureHeight are
+ignored with a warning). Default \code{"fixed"}.}
 
 \item{autoColWidth}{Logical; enable automatic column width recalculation when user sets \code{colWidth} via \code{define_cols()}.
 Default TRUE. When TRUE, locked columns maintain exact width while unlocked columns normalize to fill remaining space.

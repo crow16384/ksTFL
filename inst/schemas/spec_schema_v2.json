@@ -766,8 +766,8 @@
                                                 "null",
                                                 "string"
                                             ],
-                                            "description": "Column width (Word typically uses percentage, inches, or centimeters)",
-                                            "pattern": "^\\d+(\\.\\d+)?(%|in|cm)$"
+                                            "description": "Column width in percent, inches, centimeters, millimeters, or points",
+                                            "pattern": "^\\d+(\\.\\d+)?(%|in|cm|mm|pt)$"
                                         },
                                         "valueStyleRef": {
                                             "type": [

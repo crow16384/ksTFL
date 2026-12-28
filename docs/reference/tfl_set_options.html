@@ -18,7 +18,7 @@ A mixture of both named values and settings objects.
 
     <a class="navbar-brand me-2" href="../index.html">ksTFL</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.12.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.12.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -164,8 +164,11 @@ warning. <code>dpi</code> is ignored for <code>"cairo"</code> (vector output).</
 content area. One of <code>"fixed"</code> (use figureWidth/figureHeight as given;
 a missing dimension is inferred from the default 6:4 ratio), <code>"fitWidth"</code>
 (stretch to the content-box width using the W/H-provided aspect ratio),
-or <code>"fitPage"</code> (largest size of the same aspect ratio that fits the
-remaining content area). Default <code>"fixed"</code>.</p></dd>
+<code>"fitPage"</code> (largest size of the same aspect ratio that fits the
+remaining content area), or <code>"fitKeepAR"</code> (read the aspect ratio from
+the embedded source image — PNG/JPEG header or SVG width/height/viewBox —
+and fit it into the page content area; figureWidth/figureHeight are
+ignored with a warning). Default <code>"fixed"</code>.</p></dd>
 
 
 <dt id="arg-autocolwidth">autoColWidth<a class="anchor" aria-label="anchor" href="#arg-autocolwidth"></a></dt>

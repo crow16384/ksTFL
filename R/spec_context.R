@@ -892,7 +892,7 @@ assign("stack", character(0), envir = .context_marker_env)
   if (!is.null(colWidth)) {
     .validate_pattern(colWidth, .const_pattern_col_width, 
                       "colWidth", "col_format_spec",
-                      "Must be like '20%', '2in', or '5cm'")
+                      "Must be like '20%', '2in', '5cm', '18mm', or '30pt'")
     params$colWidth <- colWidth
   }
   
@@ -1706,8 +1706,8 @@ c.tfl_style_combine <- function(..., recursive = FALSE) {
 #'   \code{NA} skips that position — the column's width is left unchanged). Optional.
 #'   When at least one non-\code{NA} value is specified, affected columns are marked as LOCKED and
 #'   automatic recalculation of remaining unlocked columns is triggered if \code{autoColWidth = TRUE}
-#'   in \code{tfl_set_options()}. Locked columns maintain their exact width while unlocked columns
-#'   normalize to fill remaining available space.
+#'   in \code{tfl_set_options()}. Percentage widths are relative to the space left after
+#'   fixed-width columns are placed.
 #' @param valueStyleRef Style names to apply to cell values. Provided styles will be merged with last-win strategy for report.
 #'   Use \code{NA} as a list element to skip updating \code{valueStyleRef} for that column.
 #'
@@ -1728,7 +1728,6 @@ c.tfl_style_combine <- function(..., recursive = FALSE) {
 #'   \item Only VISIBLE UNLOCKED columns participate in recalculation
 #'   \item Locked columns (any unit) maintain their exact specified width
 #'   \item Unlocked visible columns normalize proportionally to fill remaining available space
-#'   \item All visible columns' widths sum to 100% with 1 decimal place precision
 #'   \item Invisible columns stay at "0.0cm" and don't affect other widths
 #' }
 #' To disable auto-recalculation, use `tfl_set_options(autoColWidth = FALSE)`.
@@ -2060,7 +2059,7 @@ define_cols <- function(spec, cols,
           cli_abort(c(
             "Invalid format for {.arg colWidth}:",
             x = "{.str {col_colwidth}} is not in a recognized format",
-            i = "Use patterns like {.str 25%}, {.str 3.5cm}, {.str 10mm}, or {.str 1in}"
+            i = "Use patterns like {.str 20%}, {.str 2in}, {.str 5cm}, {.str 18mm}, or {.str 30pt}"
           ))
         }
         
