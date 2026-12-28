@@ -93,6 +93,27 @@ test_that("replay_report() reproduces the document XML of the original write_doc
                info = "deterministic renderer: replayed document.xml identical")
 })
 
+test_that("replay_report() applies the same table width diagnostics", {
+  with_clean_options({
+    dirs <- local_docx_dirs()
+    spec <- create_table(data.frame(a = 1, b = 2))
+    wide <- define_cols(spec, c(a, b), colWidth = "7.5in")
+    save_report(create_report(wide), "wide", outDir = dirs$out, metaPath = dirs$meta)
+    output <- file.path(dirs$out, "wide_replay.docx")
+    expect_warning(replay_report(spec_json_of(dirs$meta), meta_dir = dirs$meta,
+                                 output_path = output), "15.000 in exceeds printable width")
+    expect_docx_valid(output)
+
+    dirs <- local_docx_dirs()
+    crowded <- spec |> define_cols(a, colWidth = "6in") |> set_document(contentWidth = "6in")
+    save_report(create_report(crowded), "crowded", outDir = dirs$out, metaPath = dirs$meta)
+    output <- file.path(dirs$out, "crowded_replay.docx")
+    expect_error(replay_report(spec_json_of(dirs$meta), meta_dir = dirs$meta,
+                               output_path = output), "leaving no width for columns: b")
+    expect_false(file.exists(output))
+  })
+})
+
 test_that("replay_report() rejects files without _metadata and respects overrideTemplate", {
   m <- make_saved_report("replay2")
   junk <- file.path(m$dirs$meta, "junk.json")

@@ -1727,16 +1727,20 @@ c.tfl_style_combine <- function(..., recursive = FALSE) {
 #' \itemize{
 #'   \item Only VISIBLE UNLOCKED columns participate in recalculation
 #'   \item Locked columns (any unit) maintain their exact specified width
-#'   \item Unlocked visible columns normalize proportionally to fill remaining available space
+#'   \item Unlocked visible columns receive at least `minColWidth` and share the remaining space by weight
 #'   \item Invisible columns stay at "0.0cm" and don't affect other widths
 #' }
 #' To disable auto-recalculation, use `tfl_set_options(autoColWidth = FALSE)`.
+#' The renderer warns when a table exceeds the printable width or a column has
+#' less than 1 cm of usable cell width. If fixed widths leave no room for
+#' relative columns, rendering stops and identifies those columns.
 #' 
 #' Invisible Column Behavior:
 #' \itemize{
 #'   \item `isVisible = FALSE` automatically sets `colWidth = "0.0cm"`
 #'   \item Cannot set `colWidth` on invisible columns (raises error)
 #'   \item Invisible columns are excluded from width recalculation entirely
+#'   \item Showing a column without setting `colWidth` restores its original automatic weight
 #'   \item Shown with "hidden" flag in spec preview
 #' }
 #' 
@@ -1956,6 +1960,7 @@ define_cols <- function(spec, cols,
   # Apply to each column
   for (i in seq_along(cols)) {
     col_id <- cols[i]
+    was_invisible <- isFALSE(spec$columns[[col_id]]$isVisible)
     
     # Build params for this column
     col_params <- list()
@@ -2025,67 +2030,48 @@ define_cols <- function(spec, cols,
     col_is_visible <- spec$columns[[col_id]]$isVisible
     is_now_invisible <- !is.null(col_is_visible) && isFALSE(col_is_visible)
     
-    # Check 1: User cannot set colWidth for invisible columns.
-    # NA at this column's position is treated as "do nothing" so no error is raised.
-    if (is_now_invisible && user_set_colwidth && !is.null(colWidth)) {
-      col_colwidth <- if (length(colWidth) == 1L) colWidth else colWidth[i]
-      if (!is.na(col_colwidth)) {
+    width <- if (length(colWidth) == 1L) colWidth else colWidth[i]
+    if (is_now_invisible) {
+      if (!is.null(width) && !is.na(width)) {
         cli_abort(c(
           "Cannot set {.arg colWidth} for invisible column {.str {col_id}}",
           x = "Column {.str {col_id}} has {.arg isVisible = FALSE}",
           i = "Invisible columns automatically have {.arg colWidth = \"0.0cm\"}"
         ))
       }
-    }
-    
-    # Check 2: Auto-set colWidth = "0.0cm" for invisible columns
-    if (is_now_invisible) {
       spec$columns[[col_id]]$format$colWidth <- "0.0cm"
       if (!is.null(spec$.metadata$colWidths[[col_id]])) {
-        spec$.metadata$colWidths[[col_id]]$locked <- TRUE
-        spec$.metadata$colWidths[[col_id]]$unit <- "cm"
-        spec$.metadata$colWidths[[col_id]]$value <- 0.0
+        spec$.metadata$colWidths[[col_id]][c("locked", "unit", "value")] <- list(TRUE, "cm", 0)
       }
-    }
-    
-    # If user set colWidth, update metadata to mark as locked.
-    # NA at this column's position is treated as "do nothing" — skip the lock entirely.
-    if (user_set_colwidth && !is.null(colWidth)) {
-      col_colwidth <- if (length(colWidth) == 1L) colWidth else colWidth[i]
-      if (!is.na(col_colwidth)) {
-        width_info <- .parse_colwidth(col_colwidth)
-        
-        if (is.null(width_info)) {
-          cli_abort(c(
-            "Invalid format for {.arg colWidth}:",
-            x = "{.str {col_colwidth}} is not in a recognized format",
-            i = "Use patterns like {.str 20%}, {.str 2in}, {.str 5cm}, {.str 18mm}, or {.str 30pt}"
-          ))
-        }
-        
-        .validate_colwidth_minimum(width_info, col_colwidth)
-        
-        if (width_info$unit == "%") {
-          .validate_relative_colwidth(spec, col_id, width_info$value, col_colwidth)
-        }
-        
-        if (!is.null(spec$.metadata$colWidths[[col_id]])) {
-          spec$.metadata$colWidths[[col_id]]$locked <- TRUE
-          spec$.metadata$colWidths[[col_id]]$unit <- width_info$unit
-          spec$.metadata$colWidths[[col_id]]$value <- width_info$value
-        }
+    } else if (!is.null(width) && !is.na(width)) {
+      width_info <- .parse_colwidth(width)
+      if (is.null(width_info)) {
+        cli_abort("Invalid format for {.arg colWidth}: {.str {width}}")
+      }
+      .validate_colwidth_minimum(width_info, width)
+      if (!is.null(spec$.metadata$colWidths[[col_id]])) {
+        spec$.metadata$colWidths[[col_id]][c("locked", "unit", "value")] <-
+          list(TRUE, width_info$unit, width_info$value)
+      }
+    } else if (was_invisible) {
+      auto_weight <- spec$.metadata$colWidths[[col_id]]$auto_weight
+      spec$columns[[col_id]]$format$colWidth <-
+        if (is.null(auto_weight) || auto_weight <= 0) NULL else sprintf("%.1f%%", auto_weight)
+      if (!is.null(auto_weight)) {
+        spec$.metadata$colWidths[[col_id]][c("locked", "unit", "value")] <-
+          list(FALSE, "%", auto_weight)
       }
     }
   }
-  
-  # If user set colWidth or changed visibility, and autoColWidth is enabled, recalculate remaining columns
+
   if (user_set_colwidth || user_changed_visibility) {
     auto_col_width <- tfl_get_option("autoColWidth")
+    .validate_relative_colwidth(spec, cols, auto_col_width)
     if (auto_col_width) {
       spec <- .recalculate_col_widths(spec)
     }
   }
-  
+
   spec
 }
 

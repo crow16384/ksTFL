@@ -9,6 +9,7 @@
 #include <Rcpp.h>
 #include <algorithm>
 #include <concepts>
+#include <format>
 #include <limits>
 #include <unordered_map>
 #include <unordered_set>
@@ -235,8 +236,8 @@ std::vector<Length> Paginator::compute_row_heights(const std::vector<LogicalRow>
 
 // ---------------------------------------------------------------------------
 // Compute scaled column widths for a horizontal segment.
-// Matches the scaling logic in docx_table.cpp: ID columns keep their
-// original width, non-ID columns are scaled to fill the full table width.
+// ID columns keep their original width. Other columns are scaled to fill
+// the full table width. Both measurement and DOCX emission use these widths.
 // ---------------------------------------------------------------------------
 
 std::unordered_map<size_t, int64_t> Paginator::compute_segment_column_widths(const std::vector<ColumnSpec> &columns,
@@ -269,14 +270,12 @@ std::unordered_map<size_t, int64_t> Paginator::compute_segment_column_widths(con
     }
     // All scaling arithmetic is performed in double to avoid intermediate
     // int64 truncation, then clamped to [0, INT64_MAX] before casting back.
-    const double full_d = static_cast<double>(full_table_width.emu);
-    const double id_d = static_cast<double>(id_raw);
-    const double non_id_d = static_cast<double>(non_id_raw);
-    const double non_id_scale = (non_id_raw > 0) ? (full_d - id_d) / non_id_d : 1.0;
-    constexpr double kMaxEmu = static_cast<double>(std::numeric_limits<int64_t>::max());
+    const double non_id_scale = non_id_raw > 0
+        ? static_cast<double>(full_table_width.emu - id_raw) / static_cast<double>(non_id_raw) : 1.0;
+    constexpr int64_t max_emu = std::numeric_limits<int64_t>::max() - EMU_PER_TWIP;
     auto clamp_to_int64 = [](double v) -> int64_t {
       if (v <= 0.0) return 0;
-      if (v >= kMaxEmu) return std::numeric_limits<int64_t>::max();
+      if (v >= static_cast<double>(max_emu)) return max_emu;
       return static_cast<int64_t>(v);
     };
     for (size_t col_idx : segment.column_indices) {
@@ -296,6 +295,63 @@ std::unordered_map<size_t, int64_t> Paginator::compute_segment_column_widths(con
   }
 
   return col_widths;
+}
+
+static void check_table_grid(const TFLSpec &spec, const std::vector<HorizontalSegment> &segments,
+                             Length printable_width, const StyleResolver &resolver) {
+  const auto &table_style = resolver.template_styles().table_style;
+  const auto default_left = table_style.default_cell_margin_left.value_or(Length{0});
+  const auto default_right = table_style.default_cell_margin_right.value_or(Length{0});
+  auto horizontal_margins = [&](const StyleDef &style) {
+    if (!style.table_style) return default_left + default_right;
+    return style.table_style->cell_margin_left.value_or(default_left) +
+           style.table_style->cell_margin_right.value_or(default_right);
+  };
+
+  Length preferred_width{0};
+  std::vector<Length> margins;
+  for (const auto &column : spec.columns) {
+    if (column.is_visible) preferred_width = preferred_width + column.resolved_width;
+    const auto header = horizontal_margins(resolver.resolve_header_cell_style(column));
+    const auto body = horizontal_margins(
+        resolver.resolve_body_cell_style(column, std::nullopt, std::nullopt, std::nullopt, false));
+    margins.push_back(std::max(header, body));
+  }
+
+  int64_t widest_twips = preferred_width.to_twips();
+  std::vector<Length> narrowest(spec.columns.size(), Length::from_cm(1));
+  for (const auto &segment : segments) {
+    Length grid_width{0};
+    for (size_t index : segment.column_indices) {
+      const Length width{segment.column_widths.at(index)};
+      if (width.to_twips() <= 0) {
+        throw RenderError(std::format("Table '{}': column '{}' rounds to zero DOCX width",
+                                      spec.key, spec.columns[index].id));
+      }
+      grid_width = grid_width + width;
+      const Length usable{std::max<int64_t>(0, Length::from_twips(width.to_twips()).emu - margins[index].emu)};
+      narrowest[index] = std::min(narrowest[index], usable);
+    }
+    widest_twips = std::max(widest_twips, grid_width.to_twips());
+  }
+
+  std::string warning;
+  if (widest_twips > printable_width.to_twips()) {
+    warning = std::format("table width {:.3f} in exceeds printable width {:.3f} in. Word may clip columns.",
+                          widest_twips / 1440.0, printable_width.to_in());
+  }
+
+  std::string narrow_columns;
+  for (size_t i = 0; i < narrowest.size(); ++i) {
+    if (narrowest[i] >= Length::from_cm(1)) continue;
+    if (!narrow_columns.empty()) narrow_columns += ", ";
+    narrow_columns += std::format("'{}' ({:.3f} cm)", spec.columns[i].id, narrowest[i].to_cm());
+  }
+  if (!narrow_columns.empty()) {
+    if (!warning.empty()) warning += " ";
+    warning += "Columns with less than 1 cm of usable cell width: " + narrow_columns + ".";
+  }
+  if (!warning.empty()) Rcpp::warning("Table '%s': %s", spec.key.c_str(), warning.c_str());
 }
 
 // ---------------------------------------------------------------------------
@@ -417,6 +473,10 @@ PaginationResult Paginator::paginate(const TFLSpec &spec, std::vector<LogicalRow
 
   // 1. Build horizontal segments
   auto segments = build_segments(spec.columns);
+  for (auto &segment : segments) {
+    segment.column_widths = compute_segment_column_widths(spec.columns, segment);
+  }
+  check_table_grid(spec, segments, usable_width, resolver);
 
   // 2. Compute row heights
   // For single-segment tables (no colBreak), compute once across all columns.
@@ -430,8 +490,7 @@ PaginationResult Paginator::paginate(const TFLSpec &spec, std::vector<LogicalRow
   bool has_multiple_segments = (segments.size() > 1);
   if (has_multiple_segments) {
     for (auto &seg : segments) {
-      auto scaled_widths = compute_segment_column_widths(spec.columns, seg);
-      seg.row_heights = compute_segment_row_heights(rows, spec.columns, seg, scaled_widths, measurer, resolver);
+      seg.row_heights = compute_segment_row_heights(rows, spec.columns, seg, seg.column_widths, measurer, resolver);
     }
   } else if (!segments.empty()) {
     // Single segment — reuse global row_heights

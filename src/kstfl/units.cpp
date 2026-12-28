@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <string_view>
 #include <unordered_map>
 
@@ -61,7 +62,19 @@ static double extract_number(std::string_view sv, size_t &end_pos) {
   // Parse the number
   std::string num_str(sv.substr(0, pos));
   end_pos = pos;
-  return std::stod(num_str);
+  try {
+    return std::stod(num_str);
+  } catch (const std::out_of_range &) {
+    throw RenderError("Length is outside the supported range: '" + std::string(sv) + "'");
+  }
+}
+
+static Length checked_length(double emu, const std::string &text) {
+  constexpr auto limit = static_cast<double>(std::numeric_limits<int64_t>::max() - EMU_PER_TWIP);
+  if (!std::isfinite(emu) || emu < -limit || emu > limit) {
+    throw RenderError("Length is outside the supported range: '" + text + "'");
+  }
+  return Length{static_cast<int64_t>(emu)};
 }
 
 Length parse_length(const std::string &s, int64_t reference_emu) {
@@ -81,22 +94,15 @@ Length parse_length(const std::string &s, int64_t reference_emu) {
   // Percent needs reference_emu — handle separately
   if (unit == "%") {
     if (reference_emu == 0) { throw RenderError("Percent length requires a reference value, got '" + s + "'"); }
-    return Length{static_cast<int64_t>(reference_emu * value / 100.0)};
+    return checked_length(reference_emu * value / 100.0, s);
   }
 
-  using UnitFn = Length (*)(double);
-  static const std::unordered_map<std::string_view, UnitFn> unit_map{
-      {"", +[](double v) { return Length::from_emu(static_cast<int64_t>(v)); }},
-      {"emu", +[](double v) { return Length::from_emu(static_cast<int64_t>(v)); }},
-      {"cm", +[](double v) { return Length::from_cm(v); }},
-      {"mm", +[](double v) { return Length{static_cast<int64_t>(v * 36000.0)}; }},
-      {"in", +[](double v) { return Length::from_in(v); }},
-      {"pt", +[](double v) { return Length::from_pt(v); }},
-      {"twip", +[](double v) { return Length::from_twips(static_cast<int64_t>(v)); }},
-      {"twips", +[](double v) { return Length::from_twips(static_cast<int64_t>(v)); }}};
-
-  auto it = unit_map.find(std::string_view{unit});
-  if (it != unit_map.end()) return it->second(value);
+  if (unit == "twip" || unit == "twips") return checked_length(std::trunc(value) * EMU_PER_TWIP, s);
+  static const std::unordered_map<std::string_view, double> units{
+      {"", 1.0}, {"emu", 1.0}, {"cm", EMU_PER_CM}, {"mm", 36000.0},
+      {"in", EMU_PER_INCH}, {"pt", EMU_PER_PT}};
+  auto it = units.find(unit);
+  if (it != units.end()) return checked_length(value * it->second, s);
   throw RenderError("Unknown unit '" + unit + "' in length string '" + s + "'");
 }
 

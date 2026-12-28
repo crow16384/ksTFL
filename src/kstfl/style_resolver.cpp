@@ -3,7 +3,10 @@
 // Copyright (c) 2026 I.Aleschenkov, V.Larchenko. GPL-3.0 License.
 
 #include "style_resolver.h"
+#include <algorithm>
 #include <array>
+#include <format>
+#include <limits>
 #include <string_view>
 #include <unordered_map>
 
@@ -55,8 +58,11 @@ Length StyleResolver::resolve_table_width(const TFLSpec &spec, Length usable_wid
 // Column width resolution
 // ---------------------------------------------------------------------------
 
-void StyleResolver::resolve_column_widths(std::vector<ColumnSpec> &columns, Length table_width) const {
-  if (columns.empty()) return;
+void StyleResolver::resolve_column_widths(TFLSpec &spec, Length table_width) const {
+  if (table_width.emu <= 0) {
+    throw RenderError(std::format("Table '{}': content width must be positive", spec.key));
+  }
+  auto &columns = spec.columns;
 
   // Invisible columns get zero width; skip them in distribution.
   for (auto &col : columns) {
@@ -66,22 +72,33 @@ void StyleResolver::resolve_column_widths(std::vector<ColumnSpec> &columns, Leng
   // Pass 1: resolve fixed-unit columns (cm, in, mm, pt) first so we know
   // how much space they consume before applying percentage columns.
   int64_t fixed_total = 0;
+  std::string flexible_columns;
+  auto add_width = [&](int64_t &total, Length width) {
+    constexpr int64_t limit = std::numeric_limits<int64_t>::max() - EMU_PER_TWIP;
+    if (width.emu < 0 || width.emu > limit - total) {
+      throw RenderError(std::format("Table '{}': column widths are outside the supported range", spec.key));
+    }
+    total += width.emu;
+  };
   for (auto &col : columns) {
     if (!col.is_visible) continue;
-    if (!col.format.col_width_raw.has_value()) continue;
-    const std::string &raw = *col.format.col_width_raw;
-    // Detect percentage strings: they end with '%'
-    bool is_percent = (!raw.empty() && raw.back() == '%');
-    if (!is_percent) {
-      col.resolved_width = Length::parse(raw, table_width.emu);
-      fixed_total += col.resolved_width.emu;
+    const auto &raw = col.format.col_width_raw;
+    if (raw && !raw->ends_with('%')) {
+      col.resolved_width = Length::parse(*raw, table_width.emu);
+      add_width(fixed_total, col.resolved_width);
+    } else {
+      if (!flexible_columns.empty()) flexible_columns += ", ";
+      flexible_columns += col.id;
     }
   }
 
-  // The reference width for percentage columns is the space remaining after
-  // fixed-unit columns are placed.  Clamp to zero to avoid negative refs.
-  int64_t pct_reference = table_width.emu - fixed_total;
-  if (pct_reference < 0) pct_reference = 0;
+  const int64_t pct_reference = std::max<int64_t>(0, table_width.emu - fixed_total);
+  if (pct_reference == 0 && !flexible_columns.empty()) {
+    throw RenderError(std::format(
+        "Table '{}': fixed columns use {:.3f} in of the {:.3f} in content width, "
+        "leaving no width for columns: {}",
+        spec.key, Length{fixed_total}.to_in(), table_width.to_in(), flexible_columns));
+  }
 
   // Pass 2: resolve percentage columns against the remaining space.
   int64_t pct_total = 0;
@@ -96,14 +113,15 @@ void StyleResolver::resolve_column_widths(std::vector<ColumnSpec> &columns, Leng
     bool is_percent = (!raw.empty() && raw.back() == '%');
     if (is_percent) {
       col.resolved_width = Length::parse(raw, pct_reference);
-      pct_total += col.resolved_width.emu;
+      add_width(pct_total, col.resolved_width);
     }
   }
 
   // Distribute any remaining width among visible columns with no explicit
   // width.
-  int64_t remaining = table_width.emu - fixed_total - pct_total;
-  if (remaining < 0) remaining = 0;
+  int64_t explicit_total = fixed_total;
+  add_width(explicit_total, Length{pct_total});
+  const int64_t remaining = std::max<int64_t>(0, pct_reference - pct_total);
 
   if (unspecified_count > 0) {
     int64_t per_col = remaining / static_cast<int64_t>(unspecified_count);

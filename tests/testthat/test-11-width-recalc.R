@@ -389,6 +389,42 @@ test_that("define_cols() allows valid relative widths", {
   expect_equal(id_width, 49)
 })
 
+test_that("relative locks validate the final visible batch", {
+  with_clean_options({
+    spec <- create_table(data.frame(a = 1, b = 1, c = 1))
+    swapped <- spec |>
+      define_cols(c(a, b), colWidth = c("20%", "70%")) |>
+      define_cols(c(a, b), colWidth = c("70%", "20%"))
+    expect_identical(swapped$columns$a$format$colWidth, "70%")
+    expect_identical(swapped$columns$b$format$colWidth, "20%")
+    expect_identical(swapped$columns$c$format$colWidth, "10.0%")
+
+    fixed <- spec |> define_cols(c(a, b), colWidth = c("1in", "99.5%"))
+    expect_identical(fixed$columns$c$format$colWidth, "0.5%")
+    hidden <- spec |> define_cols(c(a, b), isVisible = c(FALSE, TRUE),
+                                  colWidth = c(NA, "99.5%"))
+    expect_identical(hidden$columns$c$format$colWidth, "0.5%")
+    expect_error(define_cols(hidden, a, isVisible = TRUE), "insufficient space")
+    shown <- hidden |> define_cols(b, colWidth = "97%") |> define_cols(a, isVisible = TRUE)
+    expect_false(shown$.metadata$colWidths$a$locked)
+    expect_identical(shown$columns$a$format$colWidth, "1.5%")
+  })
+})
+
+test_that("automatic allocation enforces the minimum even when weights differ", {
+  with_clean_options({
+    spec <- create_table(data.frame(a = 1, b = 1, c = strrep("W", 350)))
+    allocated <- define_cols(spec, a, colWidth = "99%")
+    expect_identical(allocated$columns$b$format$colWidth, "0.5%")
+    expect_identical(allocated$columns$c$format$colWidth, "0.5%")
+
+    tfl_set_options(minColWidth = 0.35)
+    allocated <- define_cols(spec, a, colWidth = "99.3%")
+    expect_identical(allocated$columns$b$format$colWidth, "0.35%")
+    expect_identical(allocated$columns$c$format$colWidth, "0.35%")
+  })
+})
+
 test_that("define_cols() error message includes helpful details", {
   spec <- create_table(test_df_simple)  # 3 columns
   

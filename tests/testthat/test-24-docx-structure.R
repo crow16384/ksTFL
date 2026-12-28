@@ -9,6 +9,11 @@
 
 W <- 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 
+table_grid_widths <- function(path) {
+  grids <- rx_all(docx_part_text(path), "(?s)<w:tblGrid>.*?</w:tblGrid>")
+  lapply(grids, function(grid) as.integer(rx_group(grid, '<w:gridCol w:w="(\\d+)"', 1)))
+}
+
 test_that("a minimal table DOCX has the mandatory OOXML skeleton", {
   p <- render_spec(create_table(data.frame(a = 1, b = "x")) |>
                      add_title("Skeleton"), "skel")
@@ -128,14 +133,61 @@ test_that("millimeters and points render like equivalent fixed column widths", {
 
     grids <- lapply(names(fixed_widths), function(name) {
       report <- define_cols(spec, c(a, b), colWidth = fixed_widths[[name]])
-      path <- render_spec(report, name)
-      grid <- rx_all(docx_part_text(path), "(?s)<w:tblGrid>.*?</w:tblGrid>")[1]
-      as.integer(rx_group(grid, '<w:gridCol w:w="(\\d+)"', 1))
+      expect_warning(path <- render_spec(report, name), "less than 1 cm.*'b'")
+      table_grid_widths(path)[[1]]
     })
 
     expect_length(grids[[1]], 4L)
     expect_identical(grids[[1]][1:2], c(1020L, 600L))
     expect_identical(grids[[1]], grids[[2]])
+  })
+})
+
+test_that("oversized tables warn and preserve their requested grid", {
+  with_clean_options({
+    spec <- create_table(data.frame(a = 1, b = 2, c = 3, d = 4, e = 5))
+    fixed <- define_cols(spec, everything(), colWidth = "3in")
+    expect_warning(path <- render_spec(fixed, "wide_fixed"), "15.000 in exceeds printable width")
+    expect_identical(table_grid_widths(path)[[1]], rep(4320L, 5))
+
+    expect_warning(path <- render_spec(set_document(spec, contentWidth = "15in"),
+                                       "wide_content"), "15.000 in exceeds printable width")
+    expect_equal(sum(table_grid_widths(path)[[1]]), 21600)
+    expect_no_warning(render_spec(spec, "fits_printable"))
+
+    split <- fixed |> define_cols(a, isID = TRUE) |> define_cols(c, isColBreak = TRUE)
+    warnings <- character()
+    path <- withCallingHandlers(render_spec(split, "wide_segments"), warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+    expect_length(grep("exceeds printable width", warnings), 1)
+    grids <- table_grid_widths(path)
+    expect_length(grids, 2)
+    expect_true(all(vapply(grids, function(grid) grid[[1]] == 4320L, logical(1))))
+  })
+})
+
+test_that("the renderer diagnoses exhausted and narrow remaining widths", {
+  with_clean_options({
+    spec <- create_table(data.frame(a = 1, b = 2, c = 3)) |>
+      set_document(contentWidth = "6in")
+    for (width in c("6in", "7in")) {
+      mixed <- define_cols(spec, a, colWidth = width)
+      expect_error(render_spec(mixed, "no_room"), "leaving no width for columns: b, c")
+    }
+    expect_error(render_spec(set_document(spec, contentWidth = "0%"),
+                             "zero_content"), "content width must be positive")
+    expect_error(render_spec(define_cols(spec, a, colWidth = "5.9999in"),
+                             "zero_grid"), "column 'b' rounds to zero DOCX width")
+
+    narrow <- define_cols(spec, a, colWidth = "5.99in")
+    expect_warning(path <- render_spec(narrow, "narrow_remaining"), "less than 1 cm.*'b'.*'c'")
+    expect_identical(table_grid_widths(path)[[1]], c(8626L, 7L, 7L))
+
+    narrow <- define_cols(spec, a, colWidth = "14pt")
+    expect_warning(path <- render_spec(narrow, "narrow_fixed"), "less than 1 cm.*'a'")
+    expect_identical(table_grid_widths(path)[[1]][1], 280L)
   })
 })
 

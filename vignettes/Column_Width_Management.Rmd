@@ -175,14 +175,15 @@ page.
 
 ## Width Recalculation Algorithm
 
-When `autoColWidth = TRUE` and you lock a column, ksTFL:
+When `autoColWidth = TRUE` and you lock a column or change visibility, ksTFL
+recalculates the visible unlocked columns:
 
 1.  **Partitions columns** into LOCKED and UNLOCKED
 2.  **Calculates available space**: 100% minus sum of locked percentage
     widths
-3.  **Normalizes unlocked widths** to fill available space
-    proportionally
-4.  **Rounds to 1 decimal place** with drift correction
+3.  **Distributes the available percentage** according to the original
+    column weights, giving each unlocked column at least `minColWidth`
+4.  **Rounds within the budget**, normally to one decimal place
 
 ### Example Walkthrough
 
@@ -200,22 +201,21 @@ spec <- create_table(data) |>
 # - Available space: 100% - 10% = 90%
 # - Unlocked weights: patient_id=25.0, age=7.5, weight_kg=22.5, treatment_group=37.5 (sum=92.5)
 # - Normalized into 90%: patient_id=24.3%, age=7.3%, weight_kg=21.9%, treatment_group=36.5%
-# - Total is exactly 100.0% after drift correction
+# - Total is 100.0% after rounding
 ```
 
 Note how content-aware the initial split is: the narrow numeric `id`
 and `age` columns keep 7.5%, while the long text column
 `treatment_group` takes 37.5%.
 
-### Drift Correction
+### Rounding
 
-To ensure widths sum exactly to 100%, ksTFL applies drift correction:
-
--   Rounds all widths to 1 decimal place
--   Calculates total rounding error (drift)
--   Adds/subtracts drift from the largest unlocked column
-
-The sum is exact; the largest unlocked column absorbs the correction.
+When rounding leaves a remainder, the unlocked columns with the largest
+fractional shares receive the remaining increments first. ksTFL uses
+finer precision when one decimal place cannot honor the minimum widths.
+When a locked percentage has extra decimal places, rounding the unlocked
+widths down to the available budget can leave a fraction of a percent
+unused.
 
 ## Invisible Columns
 
@@ -319,9 +319,9 @@ Explicit widths have these minimums:
 - Absolute widths (in, cm, mm, pt) you set yourself: minimum 0.2 cm
   (`"2mm"` and `"6pt"` pass, while `"1.9mm"` and `"5.6pt"` fail)
 
-`minColWidth` reserves percentage space for unlocked columns. Its
-default is 0.5% per column, and it can be set independently of the
-minimum for explicit widths.
+`minColWidth` reserves percentage space for each visible unlocked column.
+Automatic recalculation guarantees that share while distributing the
+rest by weight. The default reserve is 0.5% per column.
 
 ```{r min-width-error, error=TRUE}
 # This will error:
@@ -334,14 +334,12 @@ spec <- create_table(data) |>
 # i Proposed: 0.1%
 ```
 
-The floor for a width you type is fixed at 0.5% — `minColWidth` does not
-lower it. What `minColWidth` controls is the space check below.
-
 ### Space Constraint Validation
 
-ksTFL checks whether a relative width leaves enough percentage space for
-the columns that stay unlocked. Fixed widths can extend the table beyond
-the available page width.
+ksTFL checks the percentage budget after applying the entire
+`define_cols()` call. Only visible unlocked columns count toward the
+reserve. Fixed locks use physical space before percentages are resolved
+at render time.
 
 ```{r space-constraint-error, error=TRUE}
 # 5 columns, minColWidth = 0.5% (default):
@@ -353,22 +351,30 @@ spec <- create_table(data) |>
   
 # Error message (verbatim):
 # Cannot set column `id` to "99%"
-# x This would leave insufficient space for the remaining 4 unlocked
-#   columns to meet the minimum width of 0.5%.
-# i After this change, 4 columns need 2% total. Remaining space available: 1%.
-# i Maximum allowed relative width for `id`: 98.0%
-# i Reduce the proposed width or adjust other locked widths
+# x The percentage locks leave insufficient space for 4 visible unlocked columns.
+# i Percentage locks use 99% and the unlocked columns need 2% total.
+# i Maximum combined percentage for locked columns: 98%.
 ```
 
-With the default `minColWidth` of 0.5%, one unlocked column leaves at
-most 99.5% for percentage locks. More unlocked columns reduce that
-maximum. The error reports the allowed maximum for the proposed lock.
+With the default `minColWidth` of 0.5%, one visible unlocked column
+leaves at most 99.5% for percentage locks. More visible unlocked columns
+reduce that maximum. The error reports the allowed combined percentage
+for locked columns.
 
-The budget check applies to percentage locks. Five columns locked at
-`"3in"` each produce a 15-inch grid, and five at `"76mm"` each produce a
-grid about 14.96 inches wide. Both can exceed the printable width without
-a width warning. Add up your fixed widths and compare the total with the
-printable width.
+### Render-Time Width Checks
+
+The renderer compares the table width with the printable width after page
+margins. Five columns locked at `"3in"` each still produce a 15-inch grid.
+If the grid exceeds the printable width, ksTFL warns and writes it at the
+requested size. Word can clip columns in the resulting document.
+
+If fixed locks leave no space for percentage columns, rendering stops and
+identifies the affected columns. A visible column that rounds to zero
+DOCX width also stops rendering.
+
+ksTFL warns about columns with less than 1 cm of usable cell width after
+horizontal cell margins. That threshold is a readability guideline.
+Use wider columns for text that needs to wrap legibly.
 
 ### Using `minColWidth`
 
@@ -459,17 +465,9 @@ column that stays unlocked.
 2. Lower `minColWidth` via `tfl_set_options(minColWidth = 0.3)`
 3. Lock more columns explicitly to reduce the unlocked count
 
-Invisibility does not help here — the reserve counts every column in the
-spec, visible or not.
-
-### Issue: A width shifts by more than a tenth of a percent after recalculation
-
-**Cause:** Drift correction. The largest unlocked column absorbs the
-whole rounding correction so the total stays exactly 100%; with many
-unlocked columns that correction can exceed 0.1% on one column.
-
-**Solution:** This is expected and handled automatically. The rendered
-output is correct.
+Only visible unlocked columns count toward the reserve. Showing a
+previously hidden column without setting `colWidth` restores its original
+automatic weight.
 
 ### Issue: Can't set width for invisible column
 

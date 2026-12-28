@@ -26,7 +26,7 @@ public:
 
   /// Resolve column widths: absolute, percent, and distribute remaining.
   /// Modifies columns in-place setting `resolved_width`.
-  void resolve_column_widths(std::vector<ColumnSpec> &columns, Length table_width) const;
+  void resolve_column_widths(TFLSpec &spec, Length table_width) const;
 
   /// Resolve the effective style for a **table header** cell.
   /// Cascade: default -> tableHeader textStyle -> structural.allHeaders ->

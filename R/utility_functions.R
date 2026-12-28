@@ -507,7 +507,7 @@ utils::globalVariables(
   # Try to convert value to numeric
   value <- suppressWarnings(as.numeric(value_str))
   
-  if (is.na(value)) {
+  if (!is.finite(value)) {
     return(NULL)
   }
   
@@ -572,111 +572,40 @@ utils::globalVariables(
   invisible(TRUE)
 }
 
-#' Validate Relative Column Width Against Constraints
-#'
-#' Checks if setting a relative width on one column would leave insufficient
-#' space for other unlocked columns to meet the minimum width threshold.
-#'
-#' @param spec TFL_spec object with columns and metadata
-#' @param col_id Column ID being locked
-#' @param proposed_width_pct Proposed relative width as numeric (e.g., 100 for "100%")
-#' @param proposed_col_width_str Original width string for error messaging (e.g., "100%")
-#'
-#' @return Invisibly returns TRUE if valid. Throws cli_abort() if invalid.
-#'
-#' @details
-#' Algorithm:
-#' 1. Count total columns in spec
-#' 2. Identify already-locked relative-width columns
-#' 3. Calculate total locked % width
-#' 4. Identify remaining unlocked columns
-#' 5. Check if remaining space can accommodate unlocked columns at minimum width
-#' 6. If not, provide detailed error message with maximum allowed width
-#'
-#' @keywords internal
-#' @noRd
-.validate_relative_colwidth <- function(spec, col_id, proposed_width_pct, 
-                                        proposed_col_width_str) {
-  
-  # Get minimum width threshold from options
+# Return width metadata in report order, restricted to visible columns.
+.visible_colwidths <- function(spec) {
+  visible <- !vapply(spec$columns, function(col) isFALSE(col$isVisible), logical(1))
+  spec$.metadata$colWidths[names(spec$columns)[visible]]
+}
+
+.validate_relative_colwidth <- function(spec, changed_cols, auto_col_width) {
+  widths <- .visible_colwidths(spec)
+  locked <- vapply(widths, function(width) isTRUE(width$locked), logical(1))
+  relative <- widths[locked & vapply(widths, function(width) {
+    identical(width$unit, "%")
+  }, logical(1))]
+  locked_total <- sum(vapply(relative, function(width) width$value, numeric(1)))
+  unlocked_count <- sum(!locked)
   min_width <- tfl_get_option("minColWidth")
-  
-  # Count total columns
-  total_cols <- length(spec$columns)
-  
-  # Get column width metadata
-  col_meta <- spec$.metadata$colWidths
-  if (is.null(col_meta)) {
+  available <- 100 - locked_total
+  required <- if (unlocked_count) unlocked_count * min_width else 0
+  if (available + 1e-10 >= required ||
+      (!length(relative) && !auto_col_width)) {
     return(invisible(TRUE))
   }
-  
-  col_ids <- names(col_meta)
-  
-  # Find already-locked relative-width columns (excluding the one being set now)
-  locked_relative_total <- 0
-  locked_count <- 0
-  
-  for (cid in col_ids) {
-    if (cid == col_id) next  # Skip the column being set
-    meta <- col_meta[[cid]]
-    if (!is.null(meta$locked) && meta$locked && meta$unit == "%") {
-      locked_relative_total <- locked_relative_total + meta$value
-      locked_count <- locked_count + 1
-    }
+
+  changed_relative <- intersect(changed_cols, names(relative))
+  heading <- if (length(changed_relative) == 1L) {
+    "Cannot set column {.arg {changed_relative}} to {.str {spec$columns[[changed_relative]]$format$colWidth}}"
+  } else {
+    "Cannot apply column widths"
   }
-  
-  # Calculate space after the NEW width is locked
-  new_locked_total <- locked_relative_total + proposed_width_pct
-  remaining_space <- 100 - new_locked_total
-  
-  # Count unlocked columns (excluding the one being set, which will become locked)
-  unlocked_count <- total_cols - locked_count - 1L  # -1 for the column being set
-  
-  # Check constraint: can remaining unlocked columns fit at minimum width?
-  required_space <- unlocked_count * min_width
-  
-  if (remaining_space < required_space) {
-    # Calculate maximum allowed width for this column
-    max_allowed <- 100 - (locked_relative_total + unlocked_count * min_width)
-    
-    # Build error message parts conditionally
-    error_parts <- c(
-      "Cannot set column {.arg {col_id}} to {.str {proposed_col_width_str}}",
-      x = paste0(
-        "This would leave insufficient space for the remaining {unlocked_count} ",
-        "unlocked column{if (unlocked_count != 1) 's' else ''} to meet the minimum ",
-        "width of {min_width}%."
-      )
-    )
-    
-    # Only include locked columns info if there are actually locked columns
-    if (locked_count > 0) {
-      error_parts <- c(
-        error_parts,
-        i = paste0(
-          "Currently {locked_count} column{if (locked_count != 1) 's are' else ' is'} ",
-          "already locked at {locked_relative_total}%."
-        )
-      )
-    }
-    
-    # Add remaining constraint and solution info
-    error_parts <- c(
-      error_parts,
-      i = paste0(
-        "After this change, {unlocked_count} column{if (unlocked_count != 1) 's need' else ' needs'} ",
-        "{required_space}% total. Remaining space available: {remaining_space}%."
-      ),
-      i = paste0(
-        "Maximum allowed relative width for {.arg {col_id}}: {format(round(max_allowed, 1), nsmall = 1)}%"
-      ),
-      i = "Reduce the proposed width or adjust other locked widths"
-    )
-    
-    cli_abort(error_parts)
-  }
-  
-  invisible(TRUE)
+  cli_abort(c(
+    heading,
+    x = "The percentage locks leave insufficient space for {unlocked_count} visible unlocked column{?s}.",
+    i = "Percentage locks use {locked_total}% and the unlocked columns need {required}% total.",
+    i = "Maximum combined percentage for locked columns: {100 - required}%."
+  ))
 }
 
 #' Recalculate Column Widths Based on User Settings
@@ -696,130 +625,64 @@ utils::globalVariables(
 #'   - `spec$columns[[col_id]]$format$colWidth` (display strings like "25.3%")
 #'   - `spec$.metadata$colWidths[[col_id]]` (metadata for future recalculations)
 #'
-#' @details
-#' Algorithm:
-#' 1. Filter to VISIBLE columns only (exclude isVisible = FALSE)
-#' 2. Among visible columns, partition into LOCKED (locked=TRUE) and UNLOCKED (locked=FALSE)
-#' 3. LOCKED visible columns retain their exact value (whether % or fixed units)
-#' 4. For UNLOCKED visible columns:
-#'    - Calculate available space (100% - sum of locked% columns)
-#'    - Calculate weights based on auto_weight
-#'    - Normalize to fill available space
-#' 5. Round to 1 decimal place, apply drift correction to largest column
-#' 6. Update both spec and metadata
-#' 7. Invisible columns remain unchanged
+#' The available percentage is distributed by automatic weight, subject to
+#' the per-column reserve and rounding budget.
 #'
 #' @keywords internal
 #' @noRd
 .recalculate_col_widths <- function(spec) {
   
-  # Guard: no metadata = no recalculation
-  if (is.null(spec$.metadata$colWidths)) {
-    return(spec)
-  }
-  
-  col_meta <- spec$.metadata$colWidths
-  if (length(col_meta) == 0) {
-    return(spec)
-  }
-  
-  col_ids <- names(col_meta)
-  
-  # ---- Step 0: Filter to VISIBLE columns only ----
-  # Exclude columns where isVisible = FALSE
-  visible_ids <- col_ids[vapply(col_ids, function(cid) {
-    is_visible <- spec$columns[[cid]]$isVisible
-    # Default to TRUE if not specified (visible by default)
-    if (is.null(is_visible)) TRUE else isTRUE(is_visible)
-  }, logical(1))]
-  
-  # If no visible columns, nothing to recalculate
-  if (length(visible_ids) == 0) {
-    return(spec)
-  }
-  
-  # ---- Step 1: Partition VISIBLE columns into LOCKED and UNLOCKED ----
-  # Locked columns: locked == TRUE (any unit)
-  # Unlocked columns: locked == FALSE
-  locked_ids <- visible_ids[vapply(visible_ids, function(cid) {
-    col_meta[[cid]]$locked
-  }, logical(1))]
-  
-  unlocked_ids <- visible_ids[!vapply(visible_ids, function(cid) {
-    col_meta[[cid]]$locked
-  }, logical(1))]
-  
-  # ---- Edge case: no unlocked visible columns ----
-  if (length(unlocked_ids) == 0) {
-    # All visible columns are locked, nothing to recalculate
-    return(spec)
-  }
-  
-  # ---- Step 2: Calculate available space ----
-  # Locked percentage columns reduce available space for unlocked columns
-  available_space <- 100
-  locked_percentage_total <- 0
-  
-  for (cid in locked_ids) {
-    meta <- col_meta[[cid]]
-    if (meta$unit == "%") {
-      locked_percentage_total <- locked_percentage_total + meta$value
+  widths <- .visible_colwidths(spec)
+  locked <- vapply(widths, function(width) isTRUE(width$locked), logical(1))
+  unlocked <- widths[!locked]
+  if (!length(unlocked)) return(spec)
+
+  locked_total <- sum(vapply(widths[locked], function(width) {
+    if (identical(width$unit, "%")) width$value else 0
+  }, numeric(1)))
+  available <- max(0, 100 - locked_total)
+  min_width <- tfl_get_option("minColWidth")
+  weights <- vapply(unlocked, function(width) width$auto_weight, numeric(1))
+
+  # Allocate in display units so rounding cannot undo the reserved minimum.
+  # Use tenths when possible and finer units when a fractional reserve needs them.
+  digits <- 1:12
+  scale <- 10^digits
+  budgets <- floor((available + 1e-10) * scale)
+  floors <- ceiling((min_width - 1e-12) * scale)
+  precision <- which(budgets >= length(unlocked) * floors)[1L]
+  budget <- budgets[precision]
+  floor_units <- floors[precision]
+
+  free <- seq_along(weights)
+  units <- rep(floor_units, length(weights))
+  left <- budget
+  while (length(free)) {
+    share <- weights[free]
+    if (sum(share) == 0) share[] <- 1
+    provisional <- left * (share / sum(share))
+    below_floor <- provisional < floor_units
+    if (!any(below_floor) || all(below_floor)) {
+      if (all(below_floor)) provisional[] <- floor_units
+      rounded <- floor(provisional)
+      extra <- as.integer(left - sum(rounded))
+      if (extra > 0L) {
+        largest_remainders <- head(order(provisional - rounded, decreasing = TRUE), extra)
+        rounded[largest_remainders] <- rounded[largest_remainders] + 1
+      }
+      units[free] <- rounded
+      break
     }
-    # Fixed-unit locked columns don't affect available space
+    left <- left - sum(below_floor) * floor_units
+    free <- free[!below_floor]
   }
-  
-  available_space <- 100 - locked_percentage_total
-  
-  if (available_space <= 0) {
-    # Locked columns already exceed 100%, can't normalize unlocked
-    # Return as-is
-    return(spec)
+
+  for (i in seq_along(unlocked)) {
+    cid <- names(unlocked)[i]
+    value <- units[i] / scale[precision]
+    spec$columns[[cid]]$format$colWidth <- sprintf("%.*f%%", digits[precision], value)
+    spec$.metadata$colWidths[[cid]]$value <- value
   }
-  
-  # ---- Step 3: Calculate weights for unlocked VISIBLE columns ----
-  weights <- numeric(length(unlocked_ids))
-  names(weights) <- unlocked_ids
-  
-  for (i in seq_along(unlocked_ids)) {
-    cid <- unlocked_ids[i]
-    meta <- col_meta[[cid]]
-    # Unlocked visible columns always use auto_weight
-    weights[i] <- meta$auto_weight
-  }
-  
-  # ---- Step 4: Normalize unlocked visible weights to fill available space ----
-  total_weight <- sum(weights)
-  if (total_weight <= 0) {
-    return(spec)
-  }
-  
-  normalized <- (weights / total_weight) * available_space
-  
-  # ---- Step 5: Round to 1 decimal place + drift correction ----
-  pct_rounded <- round(normalized, 1)
-  
-  # Compute rounding drift
-  drift <- available_space - sum(pct_rounded)
-  
-  # Apply drift to largest unlocked visible column
-  if (abs(drift) >= 0.05) {
-    idx_max <- which.max(pct_rounded)
-    pct_rounded[idx_max] <- pct_rounded[idx_max] + drift
-  }
-  
-  # ---- Step 6: Update spec with new widths for unlocked VISIBLE columns ----
-  for (i in seq_along(unlocked_ids)) {
-    cid <- unlocked_ids[i]
-    
-    # Update colWidth in spec
-    spec$columns[[cid]]$format$colWidth <- sprintf("%.1f%%", pct_rounded[i])
-    
-    # Update metadata value
-    spec$.metadata$colWidths[[cid]]$value <- pct_rounded[i]
-  }
-  
-  # ---- Step 7: Locked visible columns and all invisible columns remain unchanged ----
-  # (Already have correct values in spec and metadata)
-  
+
   spec
 }

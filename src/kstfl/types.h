@@ -780,6 +780,7 @@ struct PageSlice {
 struct HorizontalSegment {
   size_t segment_index = 0;
   std::vector<size_t> column_indices; // indices into TFLSpec::columns
+  std::unordered_map<size_t, int64_t> column_widths; // emitted grid widths in EMU
   std::vector<PageSlice> pages;
   std::vector<Length> row_heights; // per-segment row heights (indexed by row)
 };

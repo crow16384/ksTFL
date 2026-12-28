@@ -103,16 +103,20 @@ UNLOCKED columns are automatically recalculated (if \code{autoColWidth = TRUE}, 
 \itemize{
 \item Only VISIBLE UNLOCKED columns participate in recalculation
 \item Locked columns (any unit) maintain their exact specified width
-\item Unlocked visible columns normalize proportionally to fill remaining available space
+\item Unlocked visible columns receive at least \code{minColWidth} and share the remaining space by weight
 \item Invisible columns stay at "0.0cm" and don't affect other widths
 }
 To disable auto-recalculation, use \code{tfl_set_options(autoColWidth = FALSE)}.
+The renderer warns when a table exceeds the printable width or a column has
+less than 1 cm of usable cell width. If fixed widths leave no room for
+relative columns, rendering stops and identifies those columns.
 
 Invisible Column Behavior:
 \itemize{
 \item \code{isVisible = FALSE} automatically sets \code{colWidth = "0.0cm"}
 \item Cannot set \code{colWidth} on invisible columns (raises error)
 \item Invisible columns are excluded from width recalculation entirely
+\item Showing a column without setting \code{colWidth} restores its original automatic weight
 \item Shown with "hidden" flag in spec preview
 }
 }

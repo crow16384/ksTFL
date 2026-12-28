@@ -266,8 +266,8 @@ area, not of the full page.</p>
 <div class="section level2">
 <h2 id="width-recalculation-algorithm">Width Recalculation Algorithm<a class="anchor" aria-label="anchor" href="#width-recalculation-algorithm"></a>
 </h2>
-<p>When <code>autoColWidth = TRUE</code> and you lock a column,
-ksTFL:</p>
+<p>When <code>autoColWidth = TRUE</code> and you lock a column or change
+visibility, ksTFL recalculates the visible unlocked columns:</p>
 <ol style="list-style-type: decimal">
 <li>
 <strong>Partitions columns</strong> into LOCKED and UNLOCKED</li>
@@ -275,11 +275,13 @@ ksTFL:</p>
 <strong>Calculates available space</strong>: 100% minus sum of
 locked percentage widths</li>
 <li>
-<strong>Normalizes unlocked widths</strong> to fill available space
-proportionally</li>
+<strong>Distributes the available percentage</strong> according to
+the original column weights, giving each unlocked column at least
+<code>minColWidth</code>
+</li>
 <li>
-<strong>Rounds to 1 decimal place</strong> with drift
-correction</li>
+<strong>Rounds within the budget</strong>, normally to one decimal
+place</li>
 </ol>
 <div class="section level3">
 <h3 id="example-walkthrough">Example Walkthrough<a class="anchor" aria-label="anchor" href="#example-walkthrough"></a>
@@ -297,23 +299,20 @@ measures the content and produces this distribution:</p>
 <span><span class="co"># - Available space: 100% - 10% = 90%</span></span>
 <span><span class="co"># - Unlocked weights: patient_id=25.0, age=7.5, weight_kg=22.5, treatment_group=37.5 (sum=92.5)</span></span>
 <span><span class="co"># - Normalized into 90%: patient_id=24.3%, age=7.3%, weight_kg=21.9%, treatment_group=36.5%</span></span>
-<span><span class="co"># - Total is exactly 100.0% after drift correction</span></span></code></pre></div>
+<span><span class="co"># - Total is 100.0% after rounding</span></span></code></pre></div>
 <p>Note how content-aware the initial split is: the narrow numeric
 <code>id</code> and <code>age</code> columns keep 7.5%, while the long
 text column <code>treatment_group</code> takes 37.5%.</p>
 </div>
 <div class="section level3">
-<h3 id="drift-correction">Drift Correction<a class="anchor" aria-label="anchor" href="#drift-correction"></a>
+<h3 id="rounding">Rounding<a class="anchor" aria-label="anchor" href="#rounding"></a>
 </h3>
-<p>To ensure widths sum exactly to 100%, ksTFL applies drift
-correction:</p>
-<ul>
-<li>Rounds all widths to 1 decimal place</li>
-<li>Calculates total rounding error (drift)</li>
-<li>Adds/subtracts drift from the largest unlocked column</li>
-</ul>
-<p>The sum is exact; the largest unlocked column absorbs the
-correction.</p>
+<p>When rounding leaves a remainder, the unlocked columns with the
+largest fractional shares receive the remaining increments first. ksTFL
+uses finer precision when one decimal place cannot honor the minimum
+widths. When a locked percentage has extra decimal places, rounding the
+unlocked widths down to the available budget can leave a fraction of a
+percent unused.</p>
 </div>
 </div>
 <div class="section level2">
@@ -435,9 +434,10 @@ lowercase letters for units. <code>"2IN"</code>, <code>".5in"</code>,
 (<code>"2mm"</code> and <code>"6pt"</code> pass, while
 <code>"1.9mm"</code> and <code>"5.6pt"</code> fail)</li>
 </ul>
-<p><code>minColWidth</code> reserves percentage space for unlocked
-columns. Its default is 0.5% per column, and it can be set independently
-of the minimum for explicit widths.</p>
+<p><code>minColWidth</code> reserves percentage space for each visible
+unlocked column. Automatic recalculation guarantees that share while
+distributing the rest by weight. The default reserve is 0.5% per
+column.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># This will error:</span></span>
 <span><span class="va">spec</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/create_table.html">create_table</a></span><span class="op">(</span><span class="va">data</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -447,16 +447,14 @@ of the minimum for explicit widths.</p>
 <span><span class="co"># Column width "0.1%" is below minimum allowed</span></span>
 <span><span class="co"># x Relative widths must be at least 0.5%</span></span>
 <span><span class="co"># i Proposed: 0.1%</span></span></code></pre></div>
-<p>The floor for a width you type is fixed at 0.5% —
-<code>minColWidth</code> does not lower it. What
-<code>minColWidth</code> controls is the space check below.</p>
 </div>
 <div class="section level3">
 <h3 id="space-constraint-validation">Space Constraint Validation<a class="anchor" aria-label="anchor" href="#space-constraint-validation"></a>
 </h3>
-<p>ksTFL checks whether a relative width leaves enough percentage space
-for the columns that stay unlocked. Fixed widths can extend the table
-beyond the available page width.</p>
+<p>ksTFL checks the percentage budget after applying the entire
+<code><a href="../reference/define_cols.html">define_cols()</a></code> call. Only visible unlocked columns count
+toward the reserve. Fixed locks use physical space before percentages
+are resolved at render time.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># 5 columns, minColWidth = 0.5% (default):</span></span>
 <span><span class="co"># the 4 unlocked columns need 4 x 0.5% = 2% of the space.</span></span>
@@ -467,20 +465,28 @@ beyond the available page width.</p>
 <span>  </span>
 <span><span class="co"># Error message (verbatim):</span></span>
 <span><span class="co"># Cannot set column `id` to "99%"</span></span>
-<span><span class="co"># x This would leave insufficient space for the remaining 4 unlocked</span></span>
-<span><span class="co">#   columns to meet the minimum width of 0.5%.</span></span>
-<span><span class="co"># i After this change, 4 columns need 2% total. Remaining space available: 1%.</span></span>
-<span><span class="co"># i Maximum allowed relative width for `id`: 98.0%</span></span>
-<span><span class="co"># i Reduce the proposed width or adjust other locked widths</span></span></code></pre></div>
-<p>With the default <code>minColWidth</code> of 0.5%, one unlocked
-column leaves at most 99.5% for percentage locks. More unlocked columns
-reduce that maximum. The error reports the allowed maximum for the
-proposed lock.</p>
-<p>The budget check applies to percentage locks. Five columns locked at
-<code>"3in"</code> each produce a 15-inch grid, and five at
-<code>"76mm"</code> each produce a grid about 14.96 inches wide. Both
-can exceed the printable width without a width warning. Add up your
-fixed widths and compare the total with the printable width.</p>
+<span><span class="co"># x The percentage locks leave insufficient space for 4 visible unlocked columns.</span></span>
+<span><span class="co"># i Percentage locks use 99% and the unlocked columns need 2% total.</span></span>
+<span><span class="co"># i Maximum combined percentage for locked columns: 98%.</span></span></code></pre></div>
+<p>With the default <code>minColWidth</code> of 0.5%, one visible
+unlocked column leaves at most 99.5% for percentage locks. More visible
+unlocked columns reduce that maximum. The error reports the allowed
+combined percentage for locked columns.</p>
+</div>
+<div class="section level3">
+<h3 id="render-time-width-checks">Render-Time Width Checks<a class="anchor" aria-label="anchor" href="#render-time-width-checks"></a>
+</h3>
+<p>The renderer compares the table width with the printable width after
+page margins. Five columns locked at <code>"3in"</code> each still
+produce a 15-inch grid. If the grid exceeds the printable width, ksTFL
+warns and writes it at the requested size. Word can clip columns in the
+resulting document.</p>
+<p>If fixed locks leave no space for percentage columns, rendering stops
+and identifies the affected columns. A visible column that rounds to
+zero DOCX width also stops rendering.</p>
+<p>ksTFL warns about columns with less than 1 cm of usable cell width
+after horizontal cell margins. That threshold is a readability
+guideline. Use wider columns for text that needs to wrap legibly.</p>
 </div>
 <div class="section level3">
 <h3 id="using-mincolwidth">Using <code>minColWidth</code><a class="anchor" aria-label="anchor" href="#using-mincolwidth"></a>
@@ -576,19 +582,9 @@ against layout freedom:</p>
 </li>
 <li>Lock more columns explicitly to reduce the unlocked count</li>
 </ol>
-<p>Invisibility does not help here — the reserve counts every column in
-the spec, visible or not.</p>
-</div>
-<div class="section level3">
-<h3 id="issue-a-width-shifts-by-more-than-a-tenth-of-a-percent-after-recalculation">Issue: A width shifts by more than a tenth of a percent after
-recalculation<a class="anchor" aria-label="anchor" href="#issue-a-width-shifts-by-more-than-a-tenth-of-a-percent-after-recalculation"></a>
-</h3>
-<p><strong>Cause:</strong> Drift correction. The largest unlocked column
-absorbs the whole rounding correction so the total stays exactly 100%;
-with many unlocked columns that correction can exceed 0.1% on one
-column.</p>
-<p><strong>Solution:</strong> This is expected and handled
-automatically. The rendered output is correct.</p>
+<p>Only visible unlocked columns count toward the reserve. Showing a
+previously hidden column without setting <code>colWidth</code> restores
+its original automatic weight.</p>
 </div>
 <div class="section level3">
 <h3 id="issue-cant-set-width-for-invisible-column">Issue: Can’t set width for invisible column<a class="anchor" aria-label="anchor" href="#issue-cant-set-width-for-invisible-column"></a>

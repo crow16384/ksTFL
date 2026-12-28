@@ -143,8 +143,8 @@ tfl_get_option <- function(name) {
 #' @param autoColWidth Logical; enable automatic column width recalculation when user sets `colWidth` via `define_cols()`.
 #'   Default TRUE. When TRUE, locked columns maintain exact width while unlocked columns normalize to fill remaining space.
 #'   Set FALSE to disable auto-recalculation and manage widths manually.
-#' @param minColWidth Numeric; minimum relative column width (%) for unlocked columns during recalculation.
-#'   Default 0.5. Used to validate that relative widths don't squeeze columns below acceptable minimum.
+#' @param minColWidth Numeric. Minimum percentage reserved for each visible unlocked column in
+#'   the space left after fixed widths. Defaults to 0.5 and applies to automatic recalculation.
 #' @param figureWidth Character; default width for figure output (e.g. `"6in"`, `"16cm"`).
 #'   Applied when `create_figure()` specs do not specify their own width.
 #' @param figureHeight Character; default height for figure output (e.g. `"4in"`, `"10cm"`).
@@ -254,7 +254,7 @@ tfl_set_options <- function(..., docTemplate = NULL,
       } else if (pname == "footnotePlace") {
         checkmate::assert_choice(val, choices = c("doc_footer", "repeated", "last_page"), .var.name = pname)
       } else if (pname == "minColWidth") {
-        checkmate::assert_numeric(val, len = 1, lower = 0, any.missing = FALSE, .var.name = pname)
+        checkmate::assert_numeric(val, len = 1, lower = 0, finite = TRUE, any.missing = FALSE, .var.name = pname)
       } else if (pname %in% c("doc_style_template", "missings", "tocTitle")) {
         checkmate::assert_character(val, len = 1, any.missing = FALSE, .var.name = pname)
       } else if (pname %in% c("output_directory", "meta_directory")) {

@@ -413,21 +413,22 @@ size_t Renderer::render_from_strings(const std::string &spec_json, const std::st
     if (config_.verbose) {
       Rcpp::Rcerr << "[ksTFL]   Page config resolved, usable_width=" << page_config.usable_width().emu << " emu\n";
     }
-    Length usable_width = page_config.usable_width();
-    Length table_width = resolver.resolve_table_width(spec, usable_width);
-    if (config_.verbose) {
-      Rcpp::Rcerr << "[ksTFL]   Table width=" << table_width.emu << " emu, columns=" << spec.columns.size() << "\n";
-    }
-
-    // Resolve column widths
-    resolver.resolve_column_widths(spec.columns, table_width);
-    if (config_.verbose) { Rcpp::Rcerr << "[ksTFL]   Column widths resolved\n"; }
-
     if (spec.document.doc_type != DocType::Table || !spec.document.has_data) {
       // No table to paginate (Text or Figure)
       if (config_.verbose) { Rcpp::Rcerr << "[ksTFL]   Non-table spec, skipping model/paginate\n"; }
       continue;
     }
+
+    Length usable_width = page_config.usable_width();
+    if (usable_width.emu <= 0) {
+      throw RenderError(std::format("Table '{}': page margins leave no printable width", spec.key));
+    }
+    Length table_width = resolver.resolve_table_width(spec, usable_width);
+    if (config_.verbose) {
+      Rcpp::Rcerr << "[ksTFL]   Table width=" << table_width.emu << " emu, columns=" << spec.columns.size() << "\n";
+    }
+    resolver.resolve_column_widths(spec, table_width);
+    if (config_.verbose) { Rcpp::Rcerr << "[ksTFL]   Column widths resolved\n"; }
 
     // --- Phase 3b: Build logical table (spec §22.3) ---
     if (config_.verbose) {

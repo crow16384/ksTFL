@@ -1,7 +1,6 @@
 // kstfl/docx_table.cpp — table emission helpers for DocxEmitter
 
 #include "docx_emitter.h"
-#include <limits>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -226,63 +225,13 @@ void DocxEmitter::emit_table(XmlWriter &w, const TFLSpec &spec, const PageSlice 
   w.attribute("w:type", "fixed");
   w.end_element();
 
-  // ---- Horizontal-segment width scaling ----
-  // When isColBreak splits columns into segments, each segment only
-  // displays a subset of all columns.  We scale non-ID columns so the
-  // segment fills the full table width, while ID columns keep their
-  // original width so they align across interleaved segments.
-  Length full_table_width{0};
-  size_t visible_col_count = 0;
+  // The paginator validates and measures the grid that is emitted here.
+  const auto &col_widths = segment.column_widths;
+  Length table_width{0};
   for (const auto &col : spec.columns) {
-    if (!col.is_visible) continue;
-    full_table_width = full_table_width + col.resolved_width;
-    visible_col_count++;
+    if (col.is_visible) table_width = table_width + col.resolved_width;
   }
 
-  bool is_subset = (segment.column_indices.size() < visible_col_count);
-
-  // Build per-column scaled width map
-  std::unordered_map<size_t, int64_t> col_widths;
-  if (is_subset) {
-    // Sum raw widths of ID and non-ID columns in this segment
-    int64_t id_raw = 0, non_id_raw = 0;
-    for (size_t col_idx : segment.column_indices) {
-      if (col_idx < spec.columns.size()) {
-        if (spec.columns[col_idx].is_id) {
-          id_raw += spec.columns[col_idx].resolved_width.emu;
-        } else {
-          non_id_raw += spec.columns[col_idx].resolved_width.emu;
-        }
-      }
-    }
-    // Non-ID columns share the remaining width after ID columns.
-    // F8 fix (2026-12): scale can be NEGATIVE (ID columns wider than the
-    // table) or huge (tiny non-id sum); mirror the paginator's clamping
-    // (paginator.cpp clamp_to_int64) so we never emit negative/UB gridCols.
-    double non_id_scale =
-        (non_id_raw > 0) ? static_cast<double>(full_table_width.emu - id_raw) / static_cast<double>(non_id_raw) : 1.0;
-    if (non_id_scale < 0.0) non_id_scale = 0.0;
-    constexpr double kMaxEmuD = static_cast<double>(std::numeric_limits<int64_t>::max());
-    if (non_id_scale > kMaxEmuD) non_id_scale = kMaxEmuD;
-    for (size_t col_idx : segment.column_indices) {
-      if (col_idx < spec.columns.size()) {
-        if (spec.columns[col_idx].is_id) {
-          col_widths[col_idx] = spec.columns[col_idx].resolved_width.emu;
-        } else {
-          const double scaled = static_cast<double>(spec.columns[col_idx].resolved_width.emu) * non_id_scale;
-          const int64_t clamped = (scaled <= 0.0) ? 0 : (scaled >= kMaxEmuD ? std::numeric_limits<int64_t>::max()
-                                                                            : static_cast<int64_t>(scaled));
-          col_widths[col_idx] = clamped;
-        }
-      }
-    }
-  } else {
-    for (size_t col_idx : segment.column_indices) {
-      if (col_idx < spec.columns.size()) { col_widths[col_idx] = spec.columns[col_idx].resolved_width.emu; }
-    }
-  }
-
-  Length table_width = full_table_width;
   w.start_element("w:tblW");
   w.attribute("w:w", std::to_string(table_width.to_twips()));
   w.attribute("w:type", "dxa");

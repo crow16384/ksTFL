@@ -81,8 +81,8 @@ ignored with a warning). Default \code{"fixed"}.}
 Default TRUE. When TRUE, locked columns maintain exact width while unlocked columns normalize to fill remaining space.
 Set FALSE to disable auto-recalculation and manage widths manually.}
 
-\item{minColWidth}{Numeric; minimum relative column width (\%) for unlocked columns during recalculation.
-Default 0.5. Used to validate that relative widths don't squeeze columns below acceptable minimum.}
+\item{minColWidth}{Numeric. Minimum percentage reserved for each visible unlocked column in
+the space left after fixed widths. Defaults to 0.5 and applies to automatic recalculation.}
 
 \item{insertTOC}{Logical; when \code{TRUE} the renderer prepends a Table of Contents
 page (using a \verb{\{ TOC \\f \\h \\z \}} field) before the first spec. Requires at least
