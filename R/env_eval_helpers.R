@@ -89,7 +89,7 @@ NULL
 #'   \item Negation: use `-col` or `!matches()` to exclude columns.
 #'   \item External character vectors (unquoted symbols that evaluate to character vectors) are supported and will be wrapped with `all_of()`.
 #' }
-#' @param .selenv Environment for evaluating column expressions (default: calling environment)
+#' @param .selenv Optional environment override for the captured column expressions
 #' @param .strict Logical. If `TRUE` (default), require exact column matches
 #'
 #' @return A named integer vector with column indices, where names are column names
@@ -118,41 +118,25 @@ NULL
     ))
   }
   
-  .selenv <- .selenv %||% rlang::caller_env()
-  
-  # Convert dots to a list of expressions, handling external vectors
-  exprs <- lapply(dots, function(q) {
-    expr <- rlang::quo_get_expr(q)
-    #env <- quo_get_env(q)
-    env <- rlang::caller_env()
-    # Handle symbols that might be external vectors
-    if (rlang::is_symbol(expr)) {
-      # Try to evaluate the symbol
-      value <- tryCatch(
-        eval(expr, envir = env),
-        error = function(e) NULL
-      )
-      
-      # If it's a character vector, wrap in all_of()
-      if (is.character(value)) {
-        return(rlang::expr(all_of(!!expr)))
+  tryCatch({
+    selectors <- lapply(dots, function(q) {
+      expr <- rlang::quo_get_expr(q)
+      env <- .selenv %||% rlang::quo_get_env(q)
+      # Bare column names take precedence. External vectors use strict matching.
+      if (rlang::is_symbol(expr) && !rlang::as_string(expr) %in% names(.data)) {
+        value <- rlang::env_get(env, rlang::as_string(expr), default = NULL, inherit = TRUE)
+        if (is.character(value)) {
+          expr <- rlang::expr(tidyselect::all_of(!!value))
+        }
       }
-    }
-    
-    # For everything else, return the expression as is
-    expr
-  })
-  
-  # Build the selection expression
-  select_expr <- rlang::expr(c(!!!exprs))
-
-  tryCatch(
+      rlang::new_quosure(expr, env)
+    })
     tidyselect::eval_select(
-      select_expr,
+      rlang::expr(c(!!!selectors)),
       data = .data,
-      env = .selenv,
       strict = .strict
-    ),
+    )
+  },
     error = function(e) {
       cli_abort(c(
         "Invalid column selection:",
@@ -174,7 +158,7 @@ NULL
 #'   \item Helper helpers: `starts_with()`, `ends_with()`, `contains()`, `matches()`, etc.
 #'   \item Negation: use `-id` or `!matches()` to exclude columns.
 #' }
-#' @param .selenv Environment for evaluating column expressions (default: calling environment)
+#' @param .selenv Optional environment override for the captured column expressions
 #' @param .strict Logical. If `TRUE` (default), require exact column matches
 #'
 #' @return A character vector of column names

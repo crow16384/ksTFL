@@ -20,6 +20,41 @@ test_that("define_cols() accepts multiple columns with c()", {
   expect_equal(spec$columns$ratio$format$format, "0.00")
 })
 
+test_that("define_cols() resolves local selectors before same-named globals", {
+  spec <- create_table(data.frame(v1 = 1, v2 = 2, v3 = 3, v4 = 4))
+  rlang::local_bindings(kstfl_test_selection = "v4", .env = globalenv())
+
+  configure <- function(kstfl_test_selection) {
+    list(
+      define_cols(spec, kstfl_test_selection, label = "Updated", colWidth = "1in"),
+      define_cols(spec, tidyselect::all_of(kstfl_test_selection), label = "Updated",
+                  colWidth = "1in"),
+      define_cols(spec, tidyselect::any_of(c(kstfl_test_selection, "missing")),
+                  label = "Updated", colWidth = "1in")
+    )
+  }
+  for (updated in configure("v2")) {
+    expect_identical(updated$columns$v2$label, "Updated")
+    expect_identical(updated$columns$v2$format$colWidth, "1in")
+    expect_identical(updated$columns$v4$label, spec$columns$v4$label)
+  }
+  expect_error(configure("missing"), "doesn.t exist")
+})
+
+test_that("define_cols() gives bare column names priority and accepts forwarded selectors", {
+  spec <- create_table(data.frame(v1 = 1, v2 = 2))
+  configure <- function(cols) define_cols(spec, {{ cols }}, label = "Updated")
+  v1 <- "v2"
+
+  literal <- configure(v1)
+  expect_identical(literal$columns$v1$label, "Updated")
+  expect_identical(literal$columns$v2$label, "v2")
+
+  external <- configure(tidyselect::all_of(v1))
+  expect_identical(external$columns$v1$label, "v1")
+  expect_identical(external$columns$v2$label, "Updated")
+})
+
 test_that("define_cols() recycles single parameter to all columns", {
   spec <- create_table(test_df)
   spec <- define_cols(spec, c(id, value, ratio), label = "Numeric Column")
