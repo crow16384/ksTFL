@@ -30,8 +30,8 @@
         "alignment": "left",
         "spacing": {
           "before": "0pt",
-          "after": "4pt",
-          "line_spacing": 1
+          "after": "2pt",
+          "line_spacing": 1.0
         },
         "indents": {
           "left": "0pt",
@@ -43,7 +43,7 @@
     "docHeader": {
       "font": {
         "font_name": "Times New Roman",
-        "font_size": "8pt",
+        "font_size": "9pt",
         "bold": false,
         "italic": false,
         "underline": false,
@@ -53,15 +53,15 @@
         "alignment": "left",
         "spacing": {
           "before": "0pt",
-          "after": "4pt",
-          "line_spacing": 1
+          "after": "2pt",
+          "line_spacing": 1.0
         }
       }
     },
     "docFooter": {
       "font": {
         "font_name": "Times New Roman",
-        "font_size": "8pt",
+        "font_size": "9pt",
         "bold": false,
         "italic": false,
         "underline": false,
@@ -71,8 +71,8 @@
         "alignment": "left",
         "spacing": {
           "before": "0pt",
-          "after": "4pt",
-          "line_spacing": 1
+          "after": "2pt",
+          "line_spacing": 1.0
         }
       }
     },
@@ -90,14 +90,14 @@
         "spacing": {
           "before": "0pt",
           "after": "6pt",
-          "line_spacing": 1
+          "line_spacing": 1.0
         }
       }
     },
     "subtitles": {
       "font": {
         "font_name": "Times New Roman",
-        "font_size": "9pt",
+        "font_size": "10pt",
         "bold": false,
         "italic": false,
         "underline": false,
@@ -107,8 +107,8 @@
         "alignment": "left",
         "spacing": {
           "before": "0pt",
-          "after": "4pt",
-          "line_spacing": 1
+          "after": "6pt",
+          "line_spacing": 1.0
         }
       }
     },
@@ -124,9 +124,9 @@
       "paragraph": {
         "alignment": "left",
         "spacing": {
-          "before": "0pt",
+          "before": "6pt",
           "after": "0pt",
-          "line_spacing": 1
+          "line_spacing": 1.0
         }
       }
     },
@@ -142,9 +142,9 @@
       "paragraph": {
         "alignment": "center",
         "spacing": {
-          "before": "0pt",
-          "after": "2pt",
-          "line_spacing": 1
+          "before": "1pt",
+          "after": "1pt",
+          "line_spacing": 1.0
         }
       }
     },
@@ -162,7 +162,7 @@
         "spacing": {
           "before": "1pt",
           "after": "1pt",
-          "line_spacing": 1
+          "line_spacing": 1.0
         }
       }
     },
@@ -179,8 +179,8 @@
         "alignment": "left",
         "spacing": {
           "before": "0pt",
-          "after": "10pt",
-          "line_spacing": 1.1
+          "after": "6pt",
+          "line_spacing": 1.0
         }
       }
     },
@@ -197,8 +197,8 @@
         "alignment": "left",
         "spacing": {
           "before": "0pt",
-          "after": "1pt",
-          "line_spacing": 1
+          "after": "3pt",
+          "line_spacing": 1.0
         }
       }
     },
@@ -215,8 +215,8 @@
         "alignment": "left",
         "spacing": {
           "before": "0pt",
-          "after": "4pt",
-          "line_spacing": 1
+          "after": "3pt",
+          "line_spacing": 1.0
         }
       }
     }
@@ -226,23 +226,23 @@
       "allow_row_break_across_pages": false,
       "repeat_header_on_each_page": true,
       "table_alignment": "center",
-      "topEmptyLine": "6pt",
-      "bottomEmptyLine": "6pt"
+      "topEmptyLine": "0pt",
+      "bottomEmptyLine": "0pt"
     },
     "structural": {
       "header_top_border": {
         "color": "000000",
-        "width": "1.1pt",
+        "width": "1.5pt",
         "line_style": "single"
       },
       "header_bottom_border": {
         "color": "000000",
-        "width": "1.1pt",
+        "width": "1.0pt",
         "line_style": "single"
       },
       "table_bottom_border": {
         "color": "000000",
-        "width": "1.1pt",
+        "width": "1.5pt",
         "line_style": "single"
       },
       "allHeaders": {
@@ -267,20 +267,20 @@
         "row_height": "auto",
         "vertical_alignment": "center",
         "cell_margins": {
-          "top": "3pt",
-          "bottom": "3pt",
-          "left": "2pt",
-          "right": "2pt"
+          "top": "2pt",
+          "bottom": "2pt",
+          "left": "3pt",
+          "right": "3pt"
         },
         "borders": {
           "top": {
-            "color": "AAAAAA",
-            "width": "0.8pt",
+            "color": "000000",
+            "width": "1.5pt",
             "line_style": "single"
           },
           "bottom": {
-            "color": "AAAAAA",
-            "width": "0.8pt",
+            "color": "000000",
+            "width": "1.0pt",
             "line_style": "single"
           },
           "left": {
@@ -293,8 +293,7 @@
             "width": "0pt",
             "line_style": "none"
           }
-        },
-        "text_orientation": "horizontal"
+        }
       }
     },
     "body": {
@@ -306,39 +305,38 @@
           "top": "2pt",
           "bottom": "2pt",
           "left": "2pt",
-          "right": "4pt"
+          "right": "2pt"
         },
         "borders": {
           "top": {
             "color": null,
-            "width": "0pt",
+            "width": null,
             "line_style": "none"
           },
           "bottom": {
-            "color": "AAAAAA",
-            "width": "0.5pt",
-            "line_style": "single"
+            "color": null,
+            "width": null,
+            "line_style": "none"
           },
           "left": {
             "color": null,
-            "width": "0pt",
+            "width": null,
             "line_style": "none"
           },
           "right": {
             "color": null,
-            "width": "0pt",
+            "width": null,
             "line_style": "none"
           }
-        },
-        "text_orientation": "horizontal"
+        }
       }
     }
   },
   "figureStyle": {
     "layout": {
       "alignment": "center",
-      "space_before": "0pt",
-      "space_after": "4pt"
+      "space_before": "3pt",
+      "space_after": "3pt"
     },
     "caption": {
       "position": "above",
